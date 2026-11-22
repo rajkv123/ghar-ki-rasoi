@@ -5,6 +5,15 @@ import { SEED_DISHES } from "@/lib/kitchen/catalog";
 import { deliveryFeePaise, haversineKm, rideMinutes } from "@/lib/kitchen/geo";
 import { isoFromUnknown, SITE_LOCATION, todayIsoDate } from "@/lib/kitchen/format";
 import { sumMacros } from "@/lib/kitchen/calories";
+import {
+  WEEKLY_MENU_CATEGORIES,
+  WEEKLY_MENU_DAYS,
+  WEEKLY_MENU_MEALS,
+  type WeeklyMenuCategory,
+  type WeeklyMenuAvailability,
+  type WeeklyMenuEntry,
+  type WeeklyMenuMeal,
+} from "@/lib/kitchen/weekly-menu";
 import type {
   CartLineInput,
   KitchenPublic,
@@ -482,6 +491,16 @@ export const createPendingSubscription = createServerFn({ method: "POST" })
       [planId],
     );
     if (!plans[0]) throw new Error("Plan not found");
+    const slug = String(plans[0].slug);
+    if (slug.startsWith("veg-") || slug.startsWith("non-veg-")) {
+      const settings = await sql.query<Record<string, unknown>>(
+        "select veg_available, non_veg_available from weekly_menu_settings where id = 1",
+      );
+      const enabled = slug.startsWith("veg-")
+        ? asBool(settings[0]?.veg_available)
+        : asBool(settings[0]?.non_veg_available);
+      if (!enabled) throw new Error("This menu is currently unavailable for subscriptions");
+    }
     await sql.query(
       `update subscriptions
        set status = 'cancelled', cancelled_at = now()
@@ -941,6 +960,160 @@ export const listKitchenMenu = createServerFn({ method: "GET" })
       "select * from menu_items order by sort_order, id desc",
     );
     return rows.map(mapItem);
+  });
+
+export const getWeeklyMenu = createServerFn({ method: "GET" }).handler(async () => {
+  const sql = await getSql();
+  const [rows, settings] = await Promise.all([
+    sql.query<Record<string, unknown>>(
+      `select day_of_week, meal_slot, category, is_veg, dish_name
+     from weekly_menu
+     order by is_veg desc, day_of_week, case meal_slot when 'lunch' then 0 else 1 end,
+       case category
+         when 'bread' then 0
+         when 'rice' then 1
+         when 'curry' then 2
+         when 'dal' then 3
+         else 4
+       end`,
+    ),
+    sql.query<Record<string, unknown>>(
+      "select veg_available, non_veg_available from weekly_menu_settings where id = 1",
+    ),
+  ]);
+  return {
+    entries: rows.map((row): WeeklyMenuEntry => ({
+      day_of_week: asNum(row.day_of_week),
+      meal_slot: String(row.meal_slot) as WeeklyMenuMeal,
+      category: String(row.category) as WeeklyMenuCategory,
+      is_veg: asBool(row.is_veg),
+      dish_name: String(row.dish_name),
+    })),
+    availability: {
+      veg: asBool(settings[0]?.veg_available),
+      nonVeg: asBool(settings[0]?.non_veg_available),
+    },
+  };
+});
+
+export const saveWeeklyMenu = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    if (
+      typeof input !== "object" ||
+      input === null ||
+      !("entries" in input) ||
+      !Array.isArray(input.entries) ||
+      !("availability" in input) ||
+      typeof input.availability !== "object" ||
+      input.availability === null ||
+      !("veg" in input.availability) ||
+      typeof input.availability.veg !== "boolean" ||
+      !("nonVeg" in input.availability) ||
+      typeof input.availability.nonVeg !== "boolean"
+    ) {
+      throw new Error("The weekly menu is incomplete. Reload it and try again.");
+    }
+    return {
+      entries: input.entries,
+      availability: {
+        veg: input.availability.veg,
+        nonVeg: input.availability.nonVeg,
+      },
+    };
+  })
+  .handler(async ({ context, data }) => {
+    await requireStaff(context.userId);
+    const expectedCount =
+      2 * WEEKLY_MENU_DAYS.length * WEEKLY_MENU_MEALS.length * WEEKLY_MENU_CATEGORIES.length;
+    const entries: unknown[] = data.entries;
+    if (entries.length !== expectedCount) {
+      throw new Error("The weekly menu is incomplete. Reload it and try again.");
+    }
+
+    const seen = new Set<string>();
+    const normalizedEntries: WeeklyMenuEntry[] = [];
+    for (const entry of entries) {
+      if (
+        typeof entry !== "object" ||
+        entry === null ||
+        Array.isArray(entry) ||
+        !("day_of_week" in entry) ||
+        !("meal_slot" in entry) ||
+        !("category" in entry) ||
+        !("is_veg" in entry) ||
+        !("dish_name" in entry)
+      ) {
+        throw new Error("The weekly menu contains an invalid entry.");
+      }
+      const day = entry.day_of_week;
+      const meal = WEEKLY_MENU_MEALS.find((value) => value === entry.meal_slot);
+      const category = WEEKLY_MENU_CATEGORIES.find(({ key }) => key === entry.category)?.key;
+      if (
+        typeof day !== "number" ||
+        !Number.isInteger(day) ||
+        day < 0 ||
+        day >= WEEKLY_MENU_DAYS.length ||
+        !meal ||
+        !category ||
+        typeof entry.is_veg !== "boolean" ||
+        typeof entry.dish_name !== "string" ||
+        entry.dish_name.trim().length > 100
+      ) {
+        throw new Error("The weekly menu contains an invalid entry.");
+      }
+      const key = `${entry.is_veg}:${day}:${meal}:${category}`;
+      if (seen.has(key)) throw new Error("The weekly menu contains duplicate entries.");
+      seen.add(key);
+      normalizedEntries.push({
+        day_of_week: day,
+        meal_slot: meal,
+        category,
+        is_veg: entry.is_veg,
+        dish_name: entry.dish_name.trim(),
+      });
+    }
+
+    const sql = await getSql();
+    const availability: WeeklyMenuAvailability = data.availability;
+    const rows = await sql.query<Record<string, unknown>>(
+      `with saved_settings as (
+         insert into weekly_menu_settings (id, veg_available, non_veg_available)
+         values (1, $1, $2)
+         on conflict (id) do update
+         set veg_available = excluded.veg_available,
+             non_veg_available = excluded.non_veg_available,
+             updated_at = now()
+         returning id
+       )
+       insert into weekly_menu (day_of_week, meal_slot, category, is_veg, dish_name)
+       select day_of_week, meal_slot, category, is_veg, dish_name
+       from unnest($3::smallint[], $4::text[], $5::text[], $6::boolean[], $7::text[])
+         as input(day_of_week, meal_slot, category, is_veg, dish_name)
+       cross join saved_settings
+       on conflict (day_of_week, meal_slot, category, is_veg)
+       do update set dish_name = excluded.dish_name, updated_at = now()
+       returning day_of_week, meal_slot, category, is_veg, dish_name`,
+      [
+        availability.veg,
+        availability.nonVeg,
+        normalizedEntries.map(({ day_of_week }) => day_of_week),
+        normalizedEntries.map(({ meal_slot }) => meal_slot),
+        normalizedEntries.map(({ category }) => category),
+        normalizedEntries.map(({ is_veg }) => is_veg),
+        normalizedEntries.map(({ dish_name }) => dish_name),
+      ],
+    );
+    return {
+      entries: rows.map((row): WeeklyMenuEntry => ({
+        day_of_week: asNum(row.day_of_week),
+        meal_slot: String(row.meal_slot) as WeeklyMenuMeal,
+        category: String(row.category) as WeeklyMenuCategory,
+        is_veg: asBool(row.is_veg),
+        dish_name: String(row.dish_name),
+      })),
+      availability,
+    };
   });
 
 type MenuInput = {

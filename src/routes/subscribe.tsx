@@ -5,15 +5,18 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { WeeklyMenuPreview } from "@/components/weekly-menu-preview";
 import { RedirectToSignIn } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { formatInr } from "@/lib/kitchen/format";
 import {
   createPendingSubscription,
   getPlans,
+  getWeeklyMenu,
   submitSubscriptionPayment,
 } from "@/lib/kitchen/server";
 import type { Plan } from "@/lib/kitchen/types";
+import { availableWeeklyMenuDiets, defaultWeeklyMenuDiet } from "@/lib/kitchen/weekly-menu";
 
 const MEAL_OPTIONS = [
   { slug: "solo-lunch", label: "Solo Lunch Grove" },
@@ -22,18 +25,25 @@ const MEAL_OPTIONS = [
 ] as const;
 
 export const Route = createFileRoute("/subscribe")({
-  loader: async () => ({
-    plans: await getPlans(),
-  }),
+  loader: async () => {
+    const [plans, weeklyMenu] = await Promise.all([getPlans(), getWeeklyMenu()]);
+    return { plans, weeklyMenu };
+  },
   component: SubscribePage,
 });
 
 function SubscribePage() {
-  const { plans } = Route.useLoaderData();
+  const { plans, weeklyMenu } = Route.useLoaderData();
   const { user } = useCurrentUserState();
   const [busy, setBusy] = useState<number | null>(null);
   const [needAuth, setNeedAuth] = useState(false);
-  const [diet, setDiet] = useState<"veg" | "non-veg">("veg");
+  const availableDiets = availableWeeklyMenuDiets(weeklyMenu.availability);
+  const [diet, setDiet] = useState<"veg" | "non-veg">(() =>
+    defaultWeeklyMenuDiet(weeklyMenu.availability),
+  );
+  const activeDiet = availableDiets.includes(diet)
+    ? diet
+    : defaultWeeklyMenuDiet(weeklyMenu.availability);
   const [payment, setPayment] = useState<{
     plan: Plan;
     subscriptionId: number;
@@ -74,76 +84,88 @@ function SubscribePage() {
         Choose vegetarian or non-vegetarian meals, then select your meal time and portion. Every
         plan includes 5 meals per week.
       </p>
-      <div className="mt-8 flex gap-2" role="tablist" aria-label="Meal preference">
-        {(["veg", "non-veg"] as const).map((option) => (
-          <button
-            key={option}
-            id={`diet-tab-${option}`}
-            type="button"
-            role="tab"
-            aria-selected={diet === option}
-            aria-controls="subscription-options"
-            onClick={() => setDiet(option)}
-            className={`min-h-11 rounded-full px-5 text-sm font-medium ${
-              diet === option ? "bg-primary text-primary-fg" : "bg-fg/6 text-muted hover:bg-fg/10"
-            }`}
+      <WeeklyMenuPreview entries={weeklyMenu.entries} availability={weeklyMenu.availability} />
+      {availableDiets.length > 0 ? (
+        <>
+          <div className="mt-8 flex gap-2" role="tablist" aria-label="Meal preference">
+            {availableDiets.map((option) => (
+              <button
+                key={option}
+                id={`diet-tab-${option}`}
+                type="button"
+                role="tab"
+                aria-selected={activeDiet === option}
+                aria-controls="subscription-options"
+                onClick={() => setDiet(option)}
+                className={`min-h-11 rounded-full px-5 text-sm font-medium ${
+                  activeDiet === option
+                    ? "bg-primary text-primary-fg"
+                    : "bg-fg/6 text-muted hover:bg-fg/10"
+                }`}
+              >
+                {option === "veg" ? "Veg" : "Non-veg"}
+              </button>
+            ))}
+          </div>
+          <div
+            id="subscription-options"
+            role="tabpanel"
+            aria-labelledby={`diet-tab-${activeDiet}`}
+            className="mt-5 grid gap-5 md:grid-cols-3"
           >
-            {option === "veg" ? "Veg" : "Non-veg"}
-          </button>
-        ))}
-      </div>
-      <div
-        id="subscription-options"
-        role="tabpanel"
-        aria-labelledby={`diet-tab-${diet}`}
-        className="mt-5 grid gap-5 md:grid-cols-3"
-      >
-        {MEAL_OPTIONS.map((option) => {
-          const mini = plansBySlug.get(`${diet}-${option.slug}-mini`);
-          const full = plansBySlug.get(`${diet}-${option.slug}-full`);
+            {MEAL_OPTIONS.map((option) => {
+              const mini = plansBySlug.get(`${activeDiet}-${option.slug}-mini`);
+              const full = plansBySlug.get(`${activeDiet}-${option.slug}-full`);
 
-          return (
-            <Card key={option.slug} className="flex flex-col p-5 sm:p-6">
-              <h2 className="font-display text-2xl">{option.label}</h2>
-              <p className="mt-2 text-sm text-muted">
-                {option.slug === "lunch-dinner"
-                  ? "5 lunches + 5 dinners per week"
-                  : "5 meals per week"}
-                {" · average monthly pricing"}
-              </p>
-              <div className="mt-5 grid gap-3">
-                {[
-                  { plan: mini, size: "Mini Meal" },
-                  { plan: full, size: "Full Meal" },
-                ].map(({ plan, size }) =>
-                  plan ? (
-                    <div key={plan.id} className="rounded-lg border border-border bg-bg/50 p-4">
-                      <p className="text-sm font-medium">{size}</p>
-                      <p className="mt-1 text-sm text-muted">
-                        {formatInr(plan.per_meal_price_paise)} per meal
-                      </p>
-                      <p className="mt-2 font-display text-2xl tabular-nums">
-                        {formatInr(plan.price_paise)}
-                        <span className="text-sm font-sans text-muted"> / month</span>
-                      </p>
-                      <Button
-                        className="mt-3 w-full"
-                        disabled={busy === plan.id}
-                        onClick={() => void subscribe(plan)}
-                      >
-                        {busy === plan.id ? "Starting…" : `Choose ${size.toLowerCase()}`}
-                      </Button>
-                    </div>
-                  ) : null,
-                )}
-              </div>
-            </Card>
-          );
-        })}
-      </div>
-      <p className="mt-5 text-sm text-muted">
-        Monthly price is calculated as 5 meals × 52 weeks ÷ 12 months, rounded to the nearest paise.
-      </p>
+              return (
+                <Card key={option.slug} className="flex flex-col p-5 sm:p-6">
+                  <h2 className="font-display text-2xl">{option.label}</h2>
+                  <p className="mt-2 text-sm text-muted">
+                    {option.slug === "lunch-dinner"
+                      ? "5 lunches + 5 dinners per week"
+                      : "5 meals per week"}
+                    {" · average monthly pricing"}
+                  </p>
+                  <div className="mt-5 grid gap-3">
+                    {[
+                      { plan: mini, size: "Mini Meal" },
+                      { plan: full, size: "Full Meal" },
+                    ].map(({ plan, size }) =>
+                      plan ? (
+                        <div key={plan.id} className="rounded-lg border border-border bg-bg/50 p-4">
+                          <p className="text-sm font-medium">{size}</p>
+                          <p className="mt-1 text-sm text-muted">
+                            {formatInr(plan.per_meal_price_paise)} per meal
+                          </p>
+                          <p className="mt-2 font-display text-2xl tabular-nums">
+                            {formatInr(plan.price_paise)}
+                            <span className="text-sm font-sans text-muted"> / month</span>
+                          </p>
+                          <Button
+                            className="mt-3 w-full"
+                            disabled={busy === plan.id}
+                            onClick={() => void subscribe(plan)}
+                          >
+                            {busy === plan.id ? "Starting…" : `Choose ${size.toLowerCase()}`}
+                          </Button>
+                        </div>
+                      ) : null,
+                    )}
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+          <p className="mt-5 text-sm text-muted">
+            Monthly price is calculated as 5 meals × 52 weeks ÷ 12 months, rounded to the nearest
+            paise.
+          </p>
+        </>
+      ) : (
+        <Card className="mt-8 p-5 text-muted">
+          The kitchen is not accepting meal subscriptions right now. Please check back soon.
+        </Card>
+      )}
       <Card className="mt-5 p-5">
         <h2 className="font-display text-xl">Delivery, billed separately</h2>
         <p className="mt-2 text-sm text-muted">
