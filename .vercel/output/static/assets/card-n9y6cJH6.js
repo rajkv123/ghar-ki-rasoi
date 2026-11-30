@@ -1,0 +1,1 @@
+import{r as e,t}from"./utils-D0icuJXL.js";var n=e();function r({className:e,...r}){return(0,n.jsx)(`div`,{className:t(`rounded-xl bg-surface text-fg shadow-[var(--tg-shadow)]`,e),...r})}export{r as t};
