@@ -1,5 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { authClient, authEnabled } from "@/lib/auth/client";
 import { SITE_NAME } from "@/lib/kitchen/format";
 import { getKitchenRole } from "@/lib/kitchen/server";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
 
 export const Route = createFileRoute("/admin/login")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -17,10 +18,46 @@ export const Route = createFileRoute("/admin/login")({
 
 function AdminLogin() {
   const { role } = Route.useSearch();
+  const { user, isPending } = useCurrentUserState();
+  const userId = user?.id;
+  const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [checkingAccess, setCheckingAccess] = useState(false);
+
+  useEffect(() => {
+    if (isPending || !userId || !authEnabled) return;
+    let active = true;
+    setCheckingAccess(true);
+    void getKitchenRole()
+      .then((kitchenAccess) => {
+        if (!active) return;
+        const hasExpectedRole =
+          role === "owner"
+            ? kitchenAccess.role === "owner" || kitchenAccess.canClaim
+            : kitchenAccess.role === "staff";
+        if (hasExpectedRole) {
+          void navigate({ to: "/kitchen" });
+        } else {
+          setError(
+            role === "owner"
+              ? "This signed-in account is not the kitchen owner. Use the staff option or contact the owner."
+              : "This signed-in account is not assigned kitchen staff access. Ask the kitchen owner to grant staff access.",
+          );
+          setCheckingAccess(false);
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : "Could not verify kitchen access");
+        setCheckingAccess(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isPending, navigate, role, userId]);
 
   return (
     <div className="mx-auto grid min-h-[70vh] max-w-md place-items-center px-4 py-12">
@@ -59,7 +96,11 @@ function AdminLogin() {
             Kitchen Staff
           </Link>
         </div>
-        {authEnabled ? (
+        {isPending || checkingAccess ? (
+          <p className="text-sm text-muted" role="status">
+            Checking your kitchen access…
+          </p>
+        ) : authEnabled ? (
           <form
             className="space-y-3"
             onSubmit={async (event) => {
@@ -70,6 +111,7 @@ function AdminLogin() {
                 const result = await authClient.signIn.email({
                   email,
                   password,
+                  rememberMe: true,
                   callbackURL: "/kitchen",
                 });
                 if (result.error) throw new Error(result.error.message);

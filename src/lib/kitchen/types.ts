@@ -96,6 +96,7 @@ export type PendingSubscriptionPayment = {
   user_id: string;
   display_name: string | null;
   phone: string | null;
+  upi_provider: string | null;
   payment_ref: string;
   payment_submitted_at: string | null;
   plan_name: string;
@@ -141,6 +142,7 @@ export type Order = {
   distance_km: number;
   eta_minutes: number;
   payment_method: string;
+  upi_provider: string | null;
   payment_ref: string | null;
   paid_at: string | null;
   preparing_at: string | null;

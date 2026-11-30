@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { A_LA_CARTE_STATES, DAILY_BOARD_STATES } from "@/lib/kitchen/catalog";
 import { getCatalog, getKitchen, getPlans } from "@/lib/kitchen/server";
-import { formatInr, SITE_LOCATION } from "@/lib/kitchen/format";
+import { formatInr, SITE_EMAIL, SITE_LOCATION, SITE_NAME } from "@/lib/kitchen/format";
 
 export const Route = createFileRoute("/")({
   loader: async () => {
@@ -36,6 +36,7 @@ function Home() {
         </div>
         <div className="relative mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[1.1fr_0.9fr]">
           <div className="stagger-in max-w-xl space-y-5">
+            <p className="text-sm font-semibold tracking-wide">{SITE_NAME}</p>
             <Badge tone="accent">Home kitchen · {SITE_LOCATION}</Badge>
             <h1 className="font-display text-4xl font-medium sm:text-6xl">
               State feasts, cooked at home, delivered warm.
@@ -55,6 +56,15 @@ function Home() {
                 <Link to="/subscribe">Subscribe</Link>
               </Button>
             </div>
+            <p className="text-sm">
+              <span className="text-muted">Email: </span>
+              <a
+                href={`mailto:${SITE_EMAIL}`}
+                className="underline-offset-4 hover:underline"
+              >
+                {SITE_EMAIL}
+              </a>
+            </p>
             <div className="flex flex-wrap gap-3 pt-2 text-sm">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-bg/80 px-3 py-1.5">
                 <ShieldCheck className="size-4 text-primary" />

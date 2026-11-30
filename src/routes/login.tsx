@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { GROK_PROVIDERS, authClient, authEnabled, signIn } from "@/lib/auth/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SITE_NAME } from "@/lib/kitchen/format";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
 
 export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>) => {
@@ -20,6 +21,8 @@ export const Route = createFileRoute("/login")({
 
 function Login() {
   const { redirectTo } = Route.useSearch();
+  const { user, isPending } = useCurrentUserState();
+  const userId = user?.id;
   const [audience, setAudience] = useState<"choose" | "customer">("choose");
   const [mode, setMode] = useState<"in" | "up">("in");
   const [name, setName] = useState("");
@@ -27,6 +30,12 @@ function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!isPending && userId) window.location.replace(redirectTo);
+  }, [isPending, redirectTo, userId]);
+
+  if (isPending || userId) return null;
 
   return (
     <div className="mx-auto grid min-h-[70vh] max-w-md place-items-center px-4 py-12">
@@ -101,6 +110,7 @@ function Login() {
                     const res = await authClient.signIn.email({
                       email,
                       password,
+                      rememberMe: true,
                       callbackURL: redirectTo,
                     });
                     if (res.error) throw new Error(res.error.message);
@@ -124,6 +134,7 @@ function Login() {
                 <Input
                   id="email"
                   type="email"
+                  autoComplete="username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -134,6 +145,7 @@ function Login() {
                 <Input
                   id="password"
                   type="password"
+                  autoComplete={mode === "in" ? "current-password" : "new-password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required

@@ -6,7 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatInr, orderCode, SITE_NAME } from "@/lib/kitchen/format";
+import {
+  formatInr,
+  normalizeWhatsappPhone,
+  orderCode,
+  SITE_NAME,
+} from "@/lib/kitchen/format";
 import {
   confirmOrderPayment,
   confirmSubscriptionPayment,
@@ -92,6 +97,13 @@ function KitchenOrdersPage() {
                     <p className="text-sm text-muted">
                       {formatInr(payment.price_paise)} · UPI ref {payment.payment_ref}
                     </p>
+                    {payment.upi_provider && (
+                      <p className="text-xs text-subtle">
+                        UPI app:{" "}
+                        {UPI_APPS.find((app) => app.id === payment.upi_provider)?.label ??
+                          payment.upi_provider}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <Button
@@ -225,6 +237,11 @@ function KitchenOrdersPage() {
                 </ul>
                 {order.payment_ref && (
                   <p className="text-xs tabular-nums text-subtle">UPI ref {order.payment_ref}</p>
+                )}
+                {order.upi_provider && (
+                  <p className="text-xs text-subtle">
+                    UPI app: {UPI_APPS.find((app) => app.id === order.upi_provider)?.label ?? order.upi_provider}
+                  </p>
                 )}
                 {isKitchenOwner && (
                   <div className="space-y-3 border-t border-border pt-3">
@@ -403,13 +420,6 @@ function KitchenOrdersPage() {
       </ul>
     </div>
   );
-}
-
-function normalizeWhatsappPhone(phone: string): string | null {
-  const digits = phone.replace(/\D/g, "");
-  if (digits.length === 10) return `91${digits}`;
-  if (digits.length >= 11 && digits.length <= 15) return digits;
-  return null;
 }
 
 function whatsappUrl(phone: string, message: string): string | null {

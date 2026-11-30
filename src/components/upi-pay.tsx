@@ -4,11 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { UpiProviderOptions } from "@/components/upi-provider-options";
+import { UpiQrCode } from "@/components/upi-qr-code";
 import { formatInr, orderCode } from "@/lib/kitchen/format";
-import { UPI_APPS, upiUri } from "@/lib/kitchen/upi";
-import { submitUpiRef } from "@/lib/kitchen/server";
+import { genericUpiUri, UPI_APPS, upiUri } from "@/lib/kitchen/upi";
+import { saveOrderUpiProvider, submitUpiRef } from "@/lib/kitchen/server";
 import type { KitchenPublic, Order } from "@/lib/kitchen/types";
-import { cn } from "@/lib/utils";
 
 export function UpiPay({
   order,
@@ -19,9 +20,12 @@ export function UpiPay({
   kitchen: KitchenPublic;
   onPaid: () => void;
 }) {
-  const [appId, setAppId] = useState("gpay");
+  const [appId, setAppId] = useState<string | null>(order.upi_provider);
+  const [showQr, setShowQr] = useState(false);
+  const [qrLocked, setQrLocked] = useState(false);
   const [ref, setRef] = useState("");
   const [busy, setBusy] = useState(false);
+  const [launchingAppId, setLaunchingAppId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const pay = useMemo(
@@ -34,7 +38,8 @@ export function UpiPay({
     }),
     [kitchen, order],
   );
-  const app = UPI_APPS.find((a) => a.id === appId) ?? UPI_APPS[0];
+  const app = UPI_APPS.find((a) => a.id === appId);
+  const qrUri = useMemo(() => genericUpiUri(pay), [pay]);
 
   return (
     <Card className="p-5 sm:p-6">
@@ -48,48 +53,80 @@ export function UpiPay({
       ) : (
         <>
           <div className="mt-5 grid gap-6 md:grid-cols-[288px_1fr]">
-            <img
-              src="/upi.png"
+            <UpiQrCode
+              id="upi-payment-qr"
+              value={qrUri}
               alt={`UPI payment QR code for ${formatInr(order.total_paise)}`}
-              className="mx-auto size-72 rounded-lg bg-white object-contain p-2"
+              sizeClass="size-72"
+              visible={showQr}
+              locked={qrLocked}
+              disabled={qrLocked || launchingAppId !== null}
+              onToggle={() => setShowQr((visible) => !visible)}
             />
             <div>
               <div className="space-y-3">
                 <p className="flex items-start gap-2 text-sm text-muted">
                   <QrCode className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
                   <span>
-                    Scan this QR to pay {formatInr(order.total_paise)}. If your app doesn’t fill in
+                    Show the QR to pay {formatInr(order.total_paise)}. If your app doesn’t fill in
                     the amount, enter it before paying.
                   </span>
                 </p>
-                <p className="flex items-center gap-2 text-sm font-medium">
-                  <Smartphone className="size-5 text-primary" aria-hidden="true" />
-                  Open your UPI app below
-                </p>
               </div>
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {UPI_APPS.map((a) => (
-                  <button
-                    key={a.id}
-                    type="button"
-                    onClick={() => {
-                      setAppId(a.id);
-                      window.location.href = upiUri(a, pay);
-                    }}
-                    className={cn(
-                      "flex min-h-12 items-center justify-center gap-2 rounded-md px-2 text-sm font-medium",
-                      app.id === a.id ? "bg-primary text-primary-fg" : "bg-fg/6 hover:bg-fg/10",
-                    )}
-                  >
-                    <img
-                      src={a.icon}
-                      alt=""
-                      aria-hidden="true"
-                      className="size-6 shrink-0 object-contain"
-                    />
-                    <span>{a.label}</span>
-                  </button>
-                ))}
+              <div className="mt-4">
+                <p className="mb-3 flex items-center gap-2 text-sm font-medium">
+                  <Smartphone className="size-5 text-primary" aria-hidden="true" />
+                  Select how you want to pay
+                </p>
+                <UpiProviderOptions
+                  name="order-upi-provider"
+                  value={appId}
+                  onChange={setAppId}
+                  disabled={launchingAppId !== null}
+                />
+                {appId && (
+                  <p className="mt-3 text-sm font-bold text-fg" role="status">
+                    Scan the QR code and Pay, enter the UPI Transaction Number for Kitchen Owner
+                    Verification.
+                  </p>
+                )}
+                <Button
+                  type="button"
+                  className="mt-3 w-full"
+                  disabled={!app || launchingAppId !== null}
+                  onClick={async () => {
+                    if (!app) return;
+                    setLaunchingAppId(app.id);
+                    setError(null);
+                    try {
+                      await saveOrderUpiProvider({
+                        data: { orderId: order.id, provider: app.id },
+                      });
+                      setShowQr(true);
+                      setQrLocked(true);
+                      await new Promise<void>((resolve) => {
+                        window.requestAnimationFrame(() =>
+                          window.requestAnimationFrame(() => resolve()),
+                        );
+                      });
+                      window.location.href = upiUri(app, pay);
+                    } catch (err) {
+                      setError(
+                        err instanceof Error
+                          ? err.message
+                          : "Could not save your UPI app selection",
+                      );
+                    } finally {
+                      setLaunchingAppId(null);
+                    }
+                  }}
+                >
+                  {launchingAppId
+                    ? "Opening payment app…"
+                    : app
+                      ? `Continue with ${app.label}`
+                      : "Choose a UPI app"}
+                </Button>
               </div>
               <p className="mt-2 text-xs text-subtle">
                 BHIM and CRED app icon artwork by Arcticons Team, licensed under CC BY-SA 4.0
@@ -110,7 +147,7 @@ export function UpiPay({
               setError(null);
               try {
                 await submitUpiRef({
-                  data: { orderId: order.id, payment_ref: ref },
+                  data: { orderId: order.id, payment_ref: ref, upi_provider: appId },
                 });
                 onPaid();
               } catch (err) {
@@ -124,6 +161,7 @@ export function UpiPay({
               <Label htmlFor="utr">UPI reference / UTR</Label>
               <Input
                 id="utr"
+                autoFocus
                 value={ref}
                 onChange={(e) => setRef(e.target.value)}
                 placeholder="e.g. 3241XXXXXX"

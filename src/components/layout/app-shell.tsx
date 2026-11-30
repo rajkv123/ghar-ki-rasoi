@@ -5,7 +5,7 @@ import { ThemeSwitcher } from "@/components/theme-switcher";
 import { SignedIn, SignedOut, UserButton } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { cartCount, useCart } from "@/lib/cart";
-import { SITE_LOCATION, SITE_NAME } from "@/lib/kitchen/format";
+import { SITE_EMAIL, SITE_LOCATION, SITE_NAME } from "@/lib/kitchen/format";
 import { getKitchenRole } from "@/lib/kitchen/server";
 import { cn } from "@/lib/utils";
 import { useEffect, useState, type ReactNode } from "react";
@@ -15,6 +15,7 @@ const NAV = [
   { to: "/specials", label: "A la carte" },
   { to: "/subscribe", label: "Subscribe" },
   { to: "/licence", label: "Licence" },
+  { to: "/contact", label: "Contact" },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -139,8 +140,23 @@ export function AppShell({ children }: { children: ReactNode }) {
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-10 sm:px-6 md:flex-row md:items-end md:justify-between">
           <div>
+            <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted">
+              Contact Us:
+            </p>
             <p className="font-display text-xl">{SITE_NAME}</p>
             <p className="mt-1 text-sm text-muted">Home kitchen · {SITE_LOCATION}</p>
+            <a
+              href={`mailto:${SITE_EMAIL}`}
+              className="mt-1 inline-block text-sm text-muted underline-offset-4 hover:text-fg hover:underline"
+            >
+              Email: {SITE_EMAIL}
+            </a>
+            <Link
+              to="/contact"
+              className="mt-2 block text-sm font-medium underline-offset-4 hover:underline"
+            >
+              Contact options
+            </Link>
           </div>
           <p className="max-w-sm text-sm text-muted">
             Food licence on display. Calories counted per plate. UPI on every order. Built to feed a

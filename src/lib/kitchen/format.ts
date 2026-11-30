@@ -1,5 +1,6 @@
 export const SITE_NAME = "Gharaunda Rasoi";
 export const SITE_LOCATION = "Begur, Bengaluru";
+export const SITE_EMAIL = "gharaundarasoi@gmail.com";
 
 export function formatInr(paise: number): string {
   const rupees = paise / 100;
@@ -16,6 +17,13 @@ export function formatKcal(kcal: number): string {
 
 export function formatKm(km: number): string {
   return `${km.toFixed(km < 10 ? 1 : 0)} km`;
+}
+
+export function normalizeWhatsappPhone(phone: string): string | null {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length === 10) return `91${digits}`;
+  if (digits.length >= 11 && digits.length <= 15) return digits;
+  return null;
 }
 
 export function orderCode(id: number): string {

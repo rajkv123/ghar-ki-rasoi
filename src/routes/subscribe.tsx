@@ -1,22 +1,28 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { UpiProviderOptions } from "@/components/upi-provider-options";
+import { UpiQrCode } from "@/components/upi-qr-code";
 import { WeeklyMenuPreview } from "@/components/weekly-menu-preview";
 import { RedirectToSignIn } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
-import { formatInr } from "@/lib/kitchen/format";
+import { formatInr, SITE_NAME } from "@/lib/kitchen/format";
 import {
   createPendingSubscription,
+  getKitchen,
   getPlans,
   getWeeklyMenu,
+  saveSubscriptionUpiProvider,
   submitSubscriptionPayment,
 } from "@/lib/kitchen/server";
 import type { Plan } from "@/lib/kitchen/types";
 import { availableWeeklyMenuDiets, defaultWeeklyMenuDiet } from "@/lib/kitchen/weekly-menu";
+import { genericUpiUri, upiUri, UPI_APPS } from "@/lib/kitchen/upi";
 
 const MEAL_OPTIONS = [
   { slug: "solo-lunch", label: "Solo Lunch Grove" },
@@ -26,14 +32,18 @@ const MEAL_OPTIONS = [
 
 export const Route = createFileRoute("/subscribe")({
   loader: async () => {
-    const [plans, weeklyMenu] = await Promise.all([getPlans(), getWeeklyMenu()]);
-    return { plans, weeklyMenu };
+    const [plans, weeklyMenu, kitchen] = await Promise.all([
+      getPlans(),
+      getWeeklyMenu(),
+      getKitchen(),
+    ]);
+    return { plans, weeklyMenu, kitchen };
   },
   component: SubscribePage,
 });
 
 function SubscribePage() {
-  const { plans, weeklyMenu } = Route.useLoaderData();
+  const { plans, weeklyMenu, kitchen } = Route.useLoaderData();
   const { user } = useCurrentUserState();
   const [busy, setBusy] = useState<number | null>(null);
   const [needAuth, setNeedAuth] = useState(false);
@@ -51,6 +61,33 @@ function SubscribePage() {
   const [paymentRef, setPaymentRef] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [submittingRef, setSubmittingRef] = useState(false);
+  const [showQr, setShowQr] = useState(false);
+  const [qrLocked, setQrLocked] = useState(false);
+  const [appId, setAppId] = useState<string | null>(null);
+  const [launchingAppId, setLaunchingAppId] = useState<string | null>(null);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const selectedApp = UPI_APPS.find((app) => app.id === appId);
+  const qrUri = useMemo(
+    () =>
+      payment
+        ? genericUpiUri({
+            vpa: kitchen.subscription_upi_vpa,
+            name: kitchen.subscription_upi_name,
+            paise: payment.plan.price_paise,
+            note: `${SITE_NAME} ${payment.plan.name}`,
+            tr: `GR-SUB-${payment.subscriptionId}`,
+          })
+        : "",
+    [kitchen, payment],
+  );
+
+  useEffect(() => {
+    if (!payment) return;
+    document.getElementById("subscription-payment")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  }, [payment]);
 
   if (needAuth) return <RedirectToSignIn />;
 
@@ -67,6 +104,10 @@ function SubscribePage() {
       setPayment({ plan, subscriptionId: result.id });
       setPaymentRef("");
       setSubmitted(false);
+      setShowQr(false);
+      setQrLocked(false);
+      setAppId(null);
+      setPaymentError(null);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not start subscription");
     } finally {
@@ -181,7 +222,10 @@ function SubscribePage() {
         .
       </p>
       {payment && (
-        <Card className="mt-8 max-w-xl space-y-4 p-5 sm:p-6">
+        <Card
+          id="subscription-payment"
+          className="mt-8 scroll-mt-24 max-w-xl space-y-4 p-5 sm:p-6"
+        >
           <div>
             <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted">
               Subscription payment
@@ -199,14 +243,95 @@ function SubscribePage() {
           ) : (
             <>
               <p className="text-sm text-muted">
-                Scan this UPI QR and pay {formatInr(payment.plan.price_paise)}. If your UPI app
-                doesn’t fill in the amount, enter it before paying.
+                Scan the QR using any UPI app, or select an app to pay{" "}
+                {formatInr(payment.plan.price_paise)}. If the amount isn’t filled in, enter it
+                before paying.
               </p>
-              <img
-                src="/upi.png"
-                alt={`UPI payment QR code for ${formatInr(payment.plan.price_paise)}`}
-                className="mx-auto size-64 rounded-lg bg-white object-contain p-2"
-              />
+              <div className="grid gap-6 sm:grid-cols-[256px_1fr]">
+                <UpiQrCode
+                  id="subscription-payment-qr"
+                  value={qrUri}
+                  alt={`UPI payment QR code for ${formatInr(payment.plan.price_paise)}`}
+                  sizeClass="size-64"
+                  visible={showQr}
+                  locked={qrLocked}
+                  disabled={qrLocked || launchingAppId !== null}
+                  onToggle={() => setShowQr((visible) => !visible)}
+                />
+                <div className="space-y-3">
+                  <p className="flex items-center gap-2 text-sm font-medium">
+                    <Smartphone className="size-5 text-primary" aria-hidden="true" />
+                    Select how you want to pay
+                  </p>
+                  <UpiProviderOptions
+                    name="subscription-upi-provider"
+                    value={appId}
+                    onChange={setAppId}
+                    disabled={launchingAppId !== null}
+                  />
+                  {appId && (
+                    <p className="text-sm font-bold text-fg" role="status">
+                      Scan the QR code and Pay, enter the UPI Transaction Number for Kitchen Owner
+                      Verification.
+                    </p>
+                  )}
+                  <Button
+                    type="button"
+                    className="w-full"
+                    disabled={!selectedApp || launchingAppId !== null}
+                    onClick={async () => {
+                      if (!selectedApp) return;
+                      setLaunchingAppId(selectedApp.id);
+                      setPaymentError(null);
+                      try {
+                        await saveSubscriptionUpiProvider({
+                          data: {
+                            subscriptionId: payment.subscriptionId,
+                            provider: selectedApp.id,
+                          },
+                        });
+                        setShowQr(true);
+                        setQrLocked(true);
+                        await new Promise<void>((resolve) => {
+                          window.requestAnimationFrame(() =>
+                            window.requestAnimationFrame(() => resolve()),
+                          );
+                        });
+                        window.location.href = upiUri(selectedApp, {
+                          vpa: kitchen.subscription_upi_vpa,
+                          name: kitchen.subscription_upi_name,
+                          paise: payment.plan.price_paise,
+                          note: `${SITE_NAME} ${payment.plan.name}`,
+                          tr: `GR-SUB-${payment.subscriptionId}`,
+                        });
+                      } catch (err) {
+                        setPaymentError(
+                          err instanceof Error
+                            ? err.message
+                            : "Could not save your UPI app selection",
+                        );
+                      } finally {
+                        setLaunchingAppId(null);
+                      }
+                    }}
+                  >
+                    {launchingAppId
+                      ? "Opening payment app…"
+                      : selectedApp
+                        ? `Continue with ${selectedApp.label}`
+                        : "Choose a UPI app"}
+                  </Button>
+                  <p className="text-xs text-subtle">
+                    BHIM and CRED app icon artwork by Arcticons Team, licensed under CC BY-SA 4.0
+                    (github.com/Arcticons-Team/Arcticons).
+                  </p>
+                </div>
+              </div>
+              {paymentError && (
+                <p className="text-sm text-primary" role="alert">
+                  {paymentError}
+                </p>
+              )}
               <form
                 className="space-y-3"
                 onSubmit={async (event) => {
@@ -217,6 +342,7 @@ function SubscribePage() {
                       data: {
                         subscriptionId: payment.subscriptionId,
                         payment_ref: paymentRef,
+                        upi_provider: appId,
                       },
                     });
                     setSubmitted(true);
@@ -234,6 +360,7 @@ function SubscribePage() {
                   <Label htmlFor="subscription-utr">UPI reference / UTR</Label>
                   <Input
                     id="subscription-utr"
+                    autoFocus
                     value={paymentRef}
                     onChange={(event) => setPaymentRef(event.target.value)}
                     placeholder="Enter the payment reference"

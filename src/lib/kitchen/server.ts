@@ -5,6 +5,7 @@ import { SEED_DISHES } from "@/lib/kitchen/catalog";
 import { deliveryFeePaise, haversineKm, rideMinutes } from "@/lib/kitchen/geo";
 import { isoFromUnknown, SITE_LOCATION, todayIsoDate } from "@/lib/kitchen/format";
 import { sumMacros } from "@/lib/kitchen/calories";
+import { UPI_APPS } from "@/lib/kitchen/upi";
 import {
   WEEKLY_MENU_CATEGORIES,
   WEEKLY_MENU_DAYS,
@@ -193,6 +194,7 @@ function mapOrder(row: Record<string, unknown>, items: OrderItem[]): Order {
     distance_km: asNum(row.distance_km),
     eta_minutes: asNum(row.eta_minutes),
     payment_method: String(row.payment_method),
+    upi_provider: row.upi_provider ? String(row.upi_provider) : null,
     payment_ref: row.payment_ref ? String(row.payment_ref) : null,
     paid_at: isoFromUnknown(row.paid_at),
     preparing_at: isoFromUnknown(row.preparing_at),
@@ -519,11 +521,21 @@ export const createPendingSubscription = createServerFn({ method: "POST" })
 
 export const submitSubscriptionPayment = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((data: { subscriptionId: number; payment_ref: string }) => {
+  .validator((data: {
+    subscriptionId: number;
+    payment_ref: string;
+    upi_provider?: string | null;
+  }) => {
     if (!data || typeof data !== "object") throw new Error("Enter payment details");
     requirePositiveInteger(data.subscriptionId, "subscription");
     if (typeof data.payment_ref !== "string") {
       throw new Error("Enter a valid UPI reference / UTR");
+    }
+    if (
+      data.upi_provider != null &&
+      !UPI_APPS.some((app) => app.id === data.upi_provider)
+    ) {
+      throw new Error("Choose a valid UPI app");
     }
     return data;
   })
@@ -535,10 +547,35 @@ export const submitSubscriptionPayment = createServerFn({ method: "POST" })
     const sql = await getSql();
     const rows = await sql.query<{ id: number }>(
       `update subscriptions
-       set payment_ref = $1, payment_submitted_at = now()
-       where id = $2 and user_id = $3 and status = 'pending_payment'
+       set payment_ref = $1, payment_submitted_at = now(),
+           upi_provider = coalesce($2, upi_provider)
+       where id = $3 and user_id = $4 and status = 'pending_payment'
        returning id`,
-      [ref, data.subscriptionId, context.userId],
+      [ref, data.upi_provider ?? null, data.subscriptionId, context.userId],
+    );
+    if (!rows[0]) throw new Error("Subscription is not waiting for payment");
+    return { ok: true };
+  });
+
+export const saveSubscriptionUpiProvider = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: { subscriptionId: number; provider: string }) => {
+    if (!data || typeof data !== "object") throw new Error("Choose a UPI app");
+    requirePositiveInteger(data.subscriptionId, "subscription");
+    if (typeof data.provider !== "string" || !UPI_APPS.some((app) => app.id === data.provider)) {
+      throw new Error("Choose a valid UPI app");
+    }
+    return data;
+  })
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    const rows = await sql.query<{ id: number }>(
+      `update subscriptions
+       set upi_provider = $1
+       where id = $2 and user_id = $3 and status = 'pending_payment'
+         and payment_ref is null
+       returning id`,
+      [data.provider, data.subscriptionId, context.userId],
     );
     if (!rows[0]) throw new Error("Subscription is not waiting for payment");
     return { ok: true };
@@ -550,7 +587,7 @@ export const listPendingSubscriptionPayments = createServerFn({ method: "GET" })
     await requireStaff(context.userId);
     const sql = await getSql();
     const rows = await sql.query<Record<string, unknown>>(
-      `select s.id, s.user_id, s.payment_ref, s.payment_submitted_at,
+      `select s.id, s.user_id, s.payment_ref, s.payment_submitted_at, s.upi_provider,
               p.name as plan_name, p.price_paise, pr.display_name, pr.phone
        from subscriptions s
        join subscription_plans p on p.id = s.plan_id
@@ -563,6 +600,7 @@ export const listPendingSubscriptionPayments = createServerFn({ method: "GET" })
       user_id: String(row.user_id),
       display_name: row.display_name ? String(row.display_name) : null,
       phone: row.phone ? String(row.phone) : null,
+      upi_provider: row.upi_provider ? String(row.upi_provider) : null,
       payment_ref: String(row.payment_ref),
       payment_submitted_at: isoFromUnknown(row.payment_submitted_at),
       plan_name: String(row.plan_name),
@@ -838,7 +876,26 @@ export const placeOrder = createServerFn({ method: "POST" })
 
 export const submitUpiRef = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((data: { orderId: number; payment_ref: string }) => data)
+  .validator((data: {
+    orderId: number;
+    payment_ref: string;
+    upi_provider?: string | null;
+  }) => {
+    if (!data || typeof data !== "object") throw new Error("Enter payment details");
+    if (!Number.isSafeInteger(data.orderId) || data.orderId <= 0) {
+      throw new Error("Invalid order");
+    }
+    if (typeof data.payment_ref !== "string") {
+      throw new Error("Enter a valid UPI reference / UTR");
+    }
+    if (
+      data.upi_provider != null &&
+      !UPI_APPS.some((app) => app.id === data.upi_provider)
+    ) {
+      throw new Error("Choose a valid UPI app");
+    }
+    return data;
+  })
   .handler(async ({ context, data }) => {
     const ref = data.payment_ref.trim();
     if (ref.length < 6 || ref.length > 100) {
@@ -847,10 +904,36 @@ export const submitUpiRef = createServerFn({ method: "POST" })
     const sql = await getSql();
     const rows = await sql.query<Record<string, unknown>>(
       `update orders
-       set payment_ref = $1
-       where id = $2 and user_id = $3 and status = 'pending_payment'
+       set payment_ref = $1, upi_provider = coalesce($2, upi_provider)
+      where id = $3 and user_id = $4 and status = 'pending_payment'
        returning *`,
-      [ref, data.orderId, context.userId],
+      [ref, data.upi_provider ?? null, data.orderId, context.userId],
+    );
+    if (!rows[0]) throw new Error("Order is not waiting for payment");
+    return { ok: true };
+  });
+
+export const saveOrderUpiProvider = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: { orderId: number; provider: string }) => {
+    if (!data || typeof data !== "object") throw new Error("Choose a UPI app");
+    if (!Number.isSafeInteger(data.orderId) || data.orderId <= 0) {
+      throw new Error("Invalid order");
+    }
+    if (typeof data.provider !== "string" || !UPI_APPS.some((app) => app.id === data.provider)) {
+      throw new Error("Choose a valid UPI app");
+    }
+    return data;
+  })
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    const rows = await sql.query<{ id: number }>(
+      `update orders
+       set upi_provider = $1
+       where id = $2 and user_id = $3 and status = 'pending_payment'
+         and payment_ref is null
+       returning id`,
+      [data.provider, data.orderId, context.userId],
     );
     if (!rows[0]) throw new Error("Order is not waiting for payment");
     return { ok: true };
