@@ -11,6 +11,7 @@ type OrderReviewFormProps = {
   existingRating: number | null;
   existingPublicConsent: boolean;
   existingPublicApproved: boolean;
+  existingPublicIdentityConsent: boolean;
 };
 
 export function OrderReviewForm({
@@ -19,14 +20,17 @@ export function OrderReviewForm({
   existingRating,
   existingPublicConsent,
   existingPublicApproved,
+  existingPublicIdentityConsent,
 }: OrderReviewFormProps) {
   const [comment, setComment] = useState("");
   const [rating, setRating] = useState<number | null>(null);
   const [publicConsent, setPublicConsent] = useState(false);
+  const [publicIdentityConsent, setPublicIdentityConsent] = useState(false);
   const [submittedReview, setSubmittedReview] = useState<{
     comment: string;
     rating: number;
     publicConsent: boolean;
+    publicIdentityConsent: boolean;
   } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +40,9 @@ export function OrderReviewForm({
     ? existingPublicConsent
     : (submittedReview?.publicConsent ?? false);
   const savedPublicApproved = existingComment ? existingPublicApproved : false;
+  const savedPublicIdentityConsent = existingComment
+    ? existingPublicIdentityConsent
+    : (submittedReview?.publicIdentityConsent ?? false);
 
   return (
     <Card className="space-y-4 p-5">
@@ -60,6 +67,13 @@ export function OrderReviewForm({
                 ? "Shared with your consent and waiting for kitchen approval."
                 : "This feedback remains private and is not included on the homepage."}
           </p>
+          {savedPublicIdentityConsent && (
+            <p className="mt-2 text-xs text-muted">
+              {savedPublicApproved
+                ? "Your first name and delivery area/city are shown with this review."
+                : "You chose to show your first name and delivery area/city if this review is approved."}
+            </p>
+          )}
         </div>
       ) : (
         <form
@@ -72,7 +86,13 @@ export function OrderReviewForm({
             setError(null);
             try {
               const result = await submitOrderReview({
-                data: { orderId, comment: trimmedComment, rating, publicConsent },
+                data: {
+                  orderId,
+                  comment: trimmedComment,
+                  rating,
+                  publicConsent,
+                  publicIdentityConsent,
+                },
               });
               setSubmittedReview(result);
               setComment("");
@@ -96,7 +116,10 @@ export function OrderReviewForm({
                     name={`order-review-rating-${orderId}`}
                     value={value}
                     checked={rating === value}
-                    onChange={() => setRating(value)}
+                    onChange={() => {
+                      setRating(value);
+                      if (value < 4) setPublicIdentityConsent(false);
+                    }}
                     required
                   />
                   {value} {value === 1 ? "star" : "stars"}
@@ -121,12 +144,29 @@ export function OrderReviewForm({
             <input
               type="checkbox"
               checked={publicConsent}
-              onChange={(event) => setPublicConsent(event.target.checked)}
+              onChange={(event) => {
+                const consent = event.target.checked;
+                setPublicConsent(consent);
+                if (!consent) setPublicIdentityConsent(false);
+              }}
               className="mt-1"
             />
             <span>
               I agree to share my rating and comment publicly on the homepage if the kitchen
-              approves it. My name and address will not be shown.
+              approves it. My name and location will not be shown unless I separately opt in below.
+            </span>
+          </label>
+          <label className="flex cursor-pointer items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={publicIdentityConsent}
+              onChange={(event) => setPublicIdentityConsent(event.target.checked)}
+              disabled={!publicConsent || rating === null || rating < 4}
+              className="mt-1"
+            />
+            <span>
+              Also show my first name and delivery area/city with this review if approved. My street
+              address and PIN will not be shared.
             </span>
           </label>
           {error && (

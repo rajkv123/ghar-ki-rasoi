@@ -172,6 +172,7 @@ function OrderDetailPage() {
           existingRating={order.review_rating}
           existingPublicConsent={order.review_public_consent}
           existingPublicApproved={order.review_public_approved}
+          existingPublicIdentityConsent={order.review_public_identity_consent}
         />
       )}
     </div>

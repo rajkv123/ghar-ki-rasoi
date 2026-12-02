@@ -158,6 +158,7 @@ export type Order = {
   review_rating: number | null;
   review_public_consent: boolean;
   review_public_approved: boolean;
+  review_public_identity_consent: boolean;
   items: OrderItem[];
 };
 

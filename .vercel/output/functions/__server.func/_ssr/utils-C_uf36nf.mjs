@@ -2,7 +2,7 @@ import { a as getServerFnById, i as TSS_SERVER_FUNCTION, r as createServerFn } f
 import { a as UPI_APPS, o as authMiddleware } from "./upi-B6XDm2Ej.mjs";
 import { n as clsx } from "../_libs/class-variance-authority+clsx.mjs";
 import { t as twMerge } from "../_libs/tailwind-merge.mjs";
-//#region node_modules/.nitro/vite/services/ssr/assets/server-AL5d1FiY.js
+//#region node_modules/.nitro/vite/services/ssr/assets/server-CsZbrnYC.js
 var createSsrRpc = (functionId) => {
 	const url = "/_serverFn/" + functionId;
 	const serverFnMeta = { id: functionId };
@@ -84,6 +84,7 @@ var submitOrderReview = createServerFn({ method: "POST" }).middleware([authMiddl
 	const comment = data.comment;
 	const rating = data.rating;
 	const publicConsent = data.publicConsent;
+	const publicIdentityConsent = data.publicIdentityConsent;
 	requirePositiveInteger(orderId, "order");
 	if (typeof comment !== "string") throw new Error("Enter a review comment");
 	const trimmedComment = comment.trim();
@@ -91,11 +92,14 @@ var submitOrderReview = createServerFn({ method: "POST" }).middleware([authMiddl
 	if (trimmedComment.length > 1e3) throw new Error("Review comments must be 1,000 characters or fewer");
 	if (typeof rating !== "number" || !Number.isInteger(rating) || rating < 1 || rating > 5) throw new Error("Choose a rating from 1 to 5 stars");
 	if (typeof publicConsent !== "boolean") throw new Error("Choose whether you agree to share your review publicly");
+	if (typeof publicIdentityConsent !== "boolean") throw new Error("Choose whether you agree to share your name and location");
+	if (publicIdentityConsent && (!publicConsent || rating < 4)) throw new Error("Name and location sharing requires public consent and a 4- or 5-star rating");
 	return {
 		orderId,
 		comment: trimmedComment,
 		rating,
-		publicConsent
+		publicConsent,
+		publicIdentityConsent
 	};
 }).handler(createSsrRpc("62b6ef37b0d87bbb13569a8b1bd99faa84d3a39bb8d57278f1cb32c445b07ee1"));
 var getPublicOrderReviewFeed = createServerFn({ method: "GET" }).handler(createSsrRpc("08a5628a2d4a7e1d3808a857f6bd59f50b1716fb1e92ddcfdbe3033ad80385fc"));

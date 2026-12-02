@@ -257,7 +257,17 @@ function Home() {
                   </blockquote>
                   <ReviewStars rating={review.rating} />
                 </div>
-                <p className="text-sm text-muted">Customer review</p>
+                <div className="space-y-1">
+                  <p className="text-sm font-medium text-muted">
+                    {review.reviewerName ?? "Customer review"}
+                  </p>
+                  {review.reviewerLocation && (
+                    <p className="flex items-center gap-1.5 text-xs text-muted">
+                      <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
+                      {review.reviewerLocation}
+                    </p>
+                  )}
+                </div>
               </Card>
             ))}
             {GOOGLE_REVIEWS.map((review) => (

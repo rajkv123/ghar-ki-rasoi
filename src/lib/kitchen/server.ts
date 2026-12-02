@@ -207,6 +207,7 @@ function mapOrder(row: Record<string, unknown>, items: OrderItem[]): Order {
     review_rating: row.review_rating == null ? null : asNum(row.review_rating),
     review_public_consent: row.review_public_consent === true,
     review_public_approved: row.review_public_approved === true,
+    review_public_identity_consent: row.review_public_identity_consent === true,
     items,
   };
 }
@@ -999,7 +1000,8 @@ export const listMyOrders = createServerFn({ method: "GET" })
     const rows = await sql.query<Record<string, unknown>>(
       `select o.*, r.comment as review_comment, r.rating as review_rating,
               r.public_consent as review_public_consent,
-              r.public_approved as review_public_approved
+              r.public_approved as review_public_approved,
+              r.public_identity_consent as review_public_identity_consent
        from orders o left join order_reviews r on r.order_id = o.id
        where o.user_id = $1 order by o.id desc limit 50`,
       [context.userId],
@@ -1018,6 +1020,7 @@ export const submitOrderReview = createServerFn({ method: "POST" })
     const comment = data.comment;
     const rating = data.rating;
     const publicConsent = data.publicConsent;
+    const publicIdentityConsent = data.publicIdentityConsent;
     requirePositiveInteger(orderId, "order");
     if (typeof comment !== "string") throw new Error("Enter a review comment");
     const trimmedComment = comment.trim();
@@ -1031,20 +1034,58 @@ export const submitOrderReview = createServerFn({ method: "POST" })
     if (typeof publicConsent !== "boolean") {
       throw new Error("Choose whether you agree to share your review publicly");
     }
-    return { orderId, comment: trimmedComment, rating, publicConsent };
+    if (typeof publicIdentityConsent !== "boolean") {
+      throw new Error("Choose whether you agree to share your name and location");
+    }
+    if (publicIdentityConsent && (!publicConsent || rating < 4)) {
+      throw new Error("Name and location sharing requires public consent and a 4- or 5-star rating");
+    }
+    return { orderId, comment: trimmedComment, rating, publicConsent, publicIdentityConsent };
   })
   .handler(async ({ context, data }) => {
     const sql = await getSql();
     const saved = await sql.query<{ order_id: number }>(
-      `insert into order_reviews (order_id, user_id, comment, rating, public_consent)
-       select o.id, o.user_id, $3, $4, $5
+      `insert into order_reviews (
+         order_id, user_id, comment, rating, public_consent, public_identity_consent,
+         public_display_name, public_location
+       )
+       select
+         o.id,
+         o.user_id,
+         $3,
+         $4,
+         $5,
+         $6,
+         case when $6
+           then split_part(btrim(coalesce(nullif(btrim(p.display_name), ''), o.delivery_name)), ' ', 1)
+           else null
+         end,
+         case when $6
+           then nullif(concat_ws(', ', nullif(btrim(o.delivery_area), ''), nullif(btrim(p.city), '')), '')
+           else null
+         end
        from orders o
+       left join profiles p on p.user_id = o.user_id
        where o.id = $1 and o.user_id = $2 and o.status = 'delivered'
        on conflict (order_id) do nothing
        returning order_id`,
-      [data.orderId, context.userId, data.comment, data.rating, data.publicConsent],
+      [
+        data.orderId,
+        context.userId,
+        data.comment,
+        data.rating,
+        data.publicConsent,
+        data.publicIdentityConsent,
+      ],
     );
-    if (saved[0]) return { comment: data.comment, rating: data.rating, publicConsent: data.publicConsent };
+    if (saved[0]) {
+      return {
+        comment: data.comment,
+        rating: data.rating,
+        publicConsent: data.publicConsent,
+        publicIdentityConsent: data.publicIdentityConsent,
+      };
+    }
 
     const rows = await sql.query<{ status: string }>(
       "select status from orders where id = $1 and user_id = $2",
@@ -1063,7 +1104,7 @@ export const getPublicOrderReviewFeed = createServerFn({ method: "GET" }).handle
   const [countRows, reviews] = await Promise.all([
     sql.query<{ n: number }>(`select count(*)::int as n from order_reviews where ${publicFilter}`),
     sql.query<Record<string, unknown>>(
-      `select id, comment, rating
+      `select id, comment, rating, public_display_name, public_location
        from order_reviews
        where ${publicFilter}
        order by created_at desc
@@ -1076,6 +1117,8 @@ export const getPublicOrderReviewFeed = createServerFn({ method: "GET" }).handle
       id: asNum(row.id),
       comment: String(row.comment),
       rating: asNum(row.rating),
+      reviewerName: row.public_display_name == null ? null : String(row.public_display_name),
+      reviewerLocation: row.public_location == null ? null : String(row.public_location),
     })),
   };
 });
@@ -1121,7 +1164,8 @@ export const getMyOrder = createServerFn({ method: "GET" })
       ? await sql.query<Record<string, unknown>>(
           `select o.*, r.comment as review_comment, r.rating as review_rating,
                   r.public_consent as review_public_consent,
-                  r.public_approved as review_public_approved
+                  r.public_approved as review_public_approved,
+                  r.public_identity_consent as review_public_identity_consent
            from orders o left join order_reviews r on r.order_id = o.id
            where o.id = $1`,
           [orderId],
@@ -1129,7 +1173,8 @@ export const getMyOrder = createServerFn({ method: "GET" })
       : await sql.query<Record<string, unknown>>(
           `select o.*, r.comment as review_comment, r.rating as review_rating,
                   r.public_consent as review_public_consent,
-                  r.public_approved as review_public_approved
+                  r.public_approved as review_public_approved,
+                  r.public_identity_consent as review_public_identity_consent
            from orders o left join order_reviews r on r.order_id = o.id
            where o.id = $1 and o.user_id = $2`,
           [orderId, context.userId],
@@ -1184,7 +1229,8 @@ export const listKitchenOrders = createServerFn({ method: "GET" })
     const rows = await sql.query<Record<string, unknown>>(
       `select o.*, r.comment as review_comment, r.rating as review_rating,
               r.public_consent as review_public_consent,
-              r.public_approved as review_public_approved
+              r.public_approved as review_public_approved,
+              r.public_identity_consent as review_public_identity_consent
        from orders o left join order_reviews r on r.order_id = o.id
        where o.id < $1 order by o.id desc limit 40`,
       [cursor],
