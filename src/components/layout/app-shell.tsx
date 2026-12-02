@@ -1,12 +1,10 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
 import { ShoppingBag } from "lucide-react";
 import { ThemeSwitcher } from "@/components/theme-switcher";
-import { SignedIn, SignedOut, UserButton } from "@/lib/auth/gates";
+import { SignedIn, UserButton } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { cartCount, useCart } from "@/lib/cart";
 import { SITE_EMAIL, SITE_LOCATION, SITE_NAME } from "@/lib/kitchen/format";
-import { getKitchenRole } from "@/lib/kitchen/server";
 import { cn } from "@/lib/utils";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -24,21 +22,25 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const count = mounted ? cartCount(lines) : 0;
-  const { user, isPending } = useCurrentUserState();
-  const kitchenRoleQ = useQuery({
-    queryKey: ["kitchen-role"],
-    queryFn: () => getKitchenRole(),
-    enabled: !!user,
-  });
-  const hasKitchenAccess = Boolean(kitchenRoleQ.data?.role);
+  const { user } = useCurrentUserState();
 
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 border-b border-border bg-bg/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-2.5 text-fg">
-            <img src="/favicon.svg" alt="" className="size-10 rounded-xl shadow-sm" />
-            <span className="font-display text-lg leading-none tracking-tight">{SITE_NAME}</span>
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 sm:gap-3 sm:px-6">
+          <Link
+            to="/"
+            aria-label={SITE_NAME}
+            className="flex min-w-0 items-center gap-2.5 text-fg"
+          >
+            <img
+              src="/favicon.svg"
+              alt=""
+              className="size-10 rounded-xl shadow-sm"
+            />
+            <span className="hidden truncate font-display text-lg leading-none tracking-tight sm:inline">
+              {SITE_NAME}
+            </span>
           </Link>
           <nav className="ml-4 hidden items-center gap-1 md:flex">
             {NAV.map((item) => (
@@ -55,21 +57,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {item.label}
               </Link>
             ))}
-            {hasKitchenAccess && (
-              <Link
-                to="/kitchen"
-                className={cn(
-                  "rounded-md px-3 py-2 text-sm transition-colors duration-150",
-                  pathname.startsWith("/kitchen")
-                    ? "bg-fg/8 font-medium"
-                    : "text-muted hover:bg-fg/5 hover:text-fg",
-                )}
-              >
-                Kitchen
-              </Link>
-            )}
           </nav>
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
             <ThemeSwitcher />
             <Link
               to="/cart"
@@ -83,57 +72,65 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </span>
               )}
             </Link>
-            {isPending ? (
-              <div className="h-8 w-24 animate-pulse rounded-full bg-fg/8" />
-            ) : user ? (
-              <div className="hidden max-w-[14rem] truncate sm:block">
-                <UserButton />
-              </div>
-            ) : (
-              <SignedOut>
+            <div className="flex min-w-0 items-center md:hidden">
+              {user ? (
+                <div className="max-w-[9rem] min-w-0">
+                  <UserButton />
+                </div>
+              ) : (
                 <Link
                   to="/login"
                   search={{ redirectTo: "/" }}
-                  className="rounded-md px-3 py-2 text-sm font-medium hover:bg-fg/5"
+                  className="whitespace-nowrap rounded-md px-2 py-2 text-sm font-medium hover:bg-fg/5"
                 >
                   Sign in
                 </Link>
-              </SignedOut>
-            )}
-            <SignedIn>
-              <Link
-                to="/account"
-                className="hidden rounded-md px-3 py-2 text-sm text-muted hover:text-fg lg:inline"
-              >
-                Account
-              </Link>
-            </SignedIn>
+              )}
+            </div>
+            <div className="hidden items-center gap-1 md:flex">
+              {user ? (
+                <div className="max-w-[14rem] min-w-0">
+                  <UserButton />
+                </div>
+              ) : (
+                <Link
+                  to="/login"
+                  search={{ redirectTo: "/" }}
+                  className="whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium hover:bg-fg/5"
+                >
+                  Sign in
+                </Link>
+              )}
+              <SignedIn>
+                <Link
+                  to="/account"
+                  className="hidden rounded-md px-3 py-2 text-sm text-muted hover:text-fg lg:inline"
+                >
+                  Account
+                </Link>
+                <Link
+                  to="/kitchen"
+                  className="hidden rounded-md px-3 py-2 text-sm text-muted hover:text-fg lg:inline"
+                >
+                  Kitchen
+                </Link>
+              </SignedIn>
+            </div>
           </div>
         </div>
-        <nav className="no-scrollbar flex gap-1 overflow-x-auto border-t border-border px-3 py-1 md:hidden">
+        <nav className="no-scrollbar flex gap-0 overflow-x-auto border-t border-border px-3 py-1 md:hidden">
           {NAV.map((item) => (
             <Link
               key={item.to}
               to={item.to}
               className={cn(
-                "shrink-0 rounded-full px-3 py-2 text-sm",
+                "shrink-0 rounded-full px-1 py-2 text-xs",
                 pathname === item.to ? "bg-fg/8 font-medium" : "text-muted",
               )}
             >
               {item.label}
             </Link>
           ))}
-          {hasKitchenAccess && (
-            <Link
-              to="/kitchen"
-              className={cn(
-                "shrink-0 rounded-full px-3 py-2 text-sm",
-                pathname.startsWith("/kitchen") ? "bg-fg/8 font-medium" : "text-muted",
-              )}
-            >
-              Kitchen
-            </Link>
-          )}
         </nav>
       </header>
       <main className="flex-1">{children}</main>
@@ -159,8 +156,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
           </div>
           <p className="max-w-sm text-sm text-muted">
-            Food licence on display. Calories counted per plate. UPI on every order. Built to feed a
-            thousand tables from one hearth.
+            Food licence on display. Calories counted per plate. UPI on every
+            order. Built to feed a thousand tables from one hearth.
           </p>
           <Link
             to="/admin/login"

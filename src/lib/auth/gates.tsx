@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Navigate } from "@tanstack/react-router";
+import { LogOut } from "lucide-react";
 import { GROK_PROVIDERS, authEnabled, signIn, signOut } from "./client";
 import { hasGateSessionMarker } from "./gate-session-marker";
 import { resolveSignInGateState } from "./sign-in-gate";
@@ -100,7 +101,7 @@ export function UserButton() {
   if (!user) return null;
   const label = user.displayName ?? user.primaryEmail ?? "Account";
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2">
       {user.profileImageUrl ? (
         <img
           src={user.profileImageUrl}
@@ -112,7 +113,7 @@ export function UserButton() {
           {label.charAt(0).toUpperCase()}
         </span>
       )}
-      <span className="text-sm font-medium">{label}</span>
+      <span className="min-w-0 truncate text-sm font-medium">{label}</span>
       {authEnabled && !gateSession && (
         <button
           type="button"
@@ -122,9 +123,13 @@ export function UserButton() {
             // Success navigates away; on failure re-enable so it can be retried.
             void signOut().catch(() => setSigningOut(false));
           }}
-          className="cursor-pointer text-sm underline-offset-4 opacity-70 hover:underline disabled:cursor-wait disabled:no-underline"
+          className="inline-flex size-10 shrink-0 items-center justify-center rounded-md text-sm underline-offset-4 opacity-70 hover:bg-fg/5 hover:underline disabled:cursor-wait disabled:no-underline sm:size-auto sm:justify-normal sm:rounded-none sm:hover:bg-transparent"
+          aria-label={signingOut ? "Signing out" : "Sign out"}
         >
-          {signingOut ? "Signing out…" : "Sign out"}
+          <span className="hidden sm:inline">
+            {signingOut ? "Signing out…" : "Sign out"}
+          </span>
+          <LogOut aria-hidden="true" className="size-4 sm:hidden" />
         </button>
       )}
     </div>

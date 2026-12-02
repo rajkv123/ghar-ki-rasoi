@@ -35,7 +35,7 @@ function Login() {
     if (!isPending && userId) window.location.replace(redirectTo);
   }, [isPending, redirectTo, userId]);
 
-  if (isPending || userId) return null;
+  if (userId) return null;
 
   return (
     <div className="mx-auto grid min-h-[70vh] max-w-md place-items-center px-4 py-12">
