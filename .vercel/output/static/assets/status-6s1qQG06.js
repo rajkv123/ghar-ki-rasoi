@@ -1,0 +1,1 @@
+var e={pending_payment:`Awaiting UPI`,paid:`Paid · in kitchen`,preparing:`Cooking`,out_for_delivery:`On the ride`,delivered:`Delivered`,cancelled:`Cancelled`},t={paid:`preparing`,preparing:`out_for_delivery`,out_for_delivery:`delivered`},n={paid:`Start cooking`,preparing:`Hand to rider`,out_for_delivery:`Mark delivered`};export{n,e as r,t};
