@@ -188,6 +188,7 @@ function mapOrder(row: Record<string, unknown>, items: OrderItem[]): Order {
     delivery_name: String(row.delivery_name),
     delivery_phone: String(row.delivery_phone),
     delivery_address: String(row.delivery_address),
+    delivery_pincode: row.delivery_pincode ? String(row.delivery_pincode) : null,
     delivery_area: String(row.delivery_area),
     delivery_lat: asNum(row.delivery_lat),
     delivery_lng: asNum(row.delivery_lng),
@@ -202,6 +203,10 @@ function mapOrder(row: Record<string, unknown>, items: OrderItem[]): Order {
     delivered_at: isoFromUnknown(row.delivered_at),
     notes: row.notes ? String(row.notes) : null,
     created_at: isoFromUnknown(row.created_at) ?? new Date().toISOString(),
+    review_comment: row.review_comment == null ? null : String(row.review_comment),
+    review_rating: row.review_rating == null ? null : asNum(row.review_rating),
+    review_public_consent: row.review_public_consent === true,
+    review_public_approved: row.review_public_approved === true,
     items,
   };
 }
@@ -395,7 +400,7 @@ export const saveMyProfile = createServerFn({ method: "POST" })
         pincode = excluded.pincode,
         lat = excluded.lat,
         lng = excluded.lng,
-        theme = excluded.theme,
+        theme = coalesce(excluded.theme, profiles.theme),
         updated_at = now()`,
       [
         context.userId,
@@ -488,6 +493,24 @@ export const createPendingSubscription = createServerFn({ method: "POST" })
   })
   .handler(async ({ context, data: planId }) => {
     const sql = await getSql();
+    const profiles = await sql.query<Record<string, unknown>>(
+      `select display_name, phone, address_line, area, city, pincode, lat, lng
+       from profiles where user_id = $1`,
+      [context.userId],
+    );
+    const profile = profiles[0];
+    if (
+      !profile?.display_name ||
+      !profile.phone ||
+      !profile.address_line ||
+      !profile.area ||
+      !profile.city ||
+      !/^\d{6}$/.test(String(profile.pincode ?? "")) ||
+      profile.lat == null ||
+      profile.lng == null
+    ) {
+      throw new Error("Please save a complete delivery address before starting a subscription");
+    }
     const plans = await sql.query<Record<string, unknown>>(
       "select * from subscription_plans where id = $1 and is_active = true",
       [planId],
@@ -588,7 +611,8 @@ export const listPendingSubscriptionPayments = createServerFn({ method: "GET" })
     const sql = await getSql();
     const rows = await sql.query<Record<string, unknown>>(
       `select s.id, s.user_id, s.payment_ref, s.payment_submitted_at, s.upi_provider,
-              p.name as plan_name, p.price_paise, pr.display_name, pr.phone
+              p.name as plan_name, p.price_paise, pr.display_name, pr.phone,
+              pr.address_line, pr.area, pr.pincode
        from subscriptions s
        join subscription_plans p on p.id = s.plan_id
        left join profiles pr on pr.user_id = s.user_id
@@ -600,6 +624,9 @@ export const listPendingSubscriptionPayments = createServerFn({ method: "GET" })
       user_id: String(row.user_id),
       display_name: row.display_name ? String(row.display_name) : null,
       phone: row.phone ? String(row.phone) : null,
+      address_line: row.address_line ? String(row.address_line) : null,
+      area: row.area ? String(row.area) : null,
+      pincode: row.pincode ? String(row.pincode) : null,
       upi_provider: row.upi_provider ? String(row.upi_provider) : null,
       payment_ref: String(row.payment_ref),
       payment_submitted_at: isoFromUnknown(row.payment_submitted_at),
@@ -759,6 +786,7 @@ type PlaceOrderInput = {
   delivery_name: string;
   delivery_phone: string;
   delivery_address: string;
+  delivery_pincode: string;
   delivery_area: string;
   delivery_lat: number;
   delivery_lng: number;
@@ -771,8 +799,15 @@ export const placeOrder = createServerFn({ method: "POST" })
   .validator((data: PlaceOrderInput) => data)
   .handler(async ({ context, data }) => {
     if (!data.lines.length) throw new Error("Your bag is empty");
-    if (!data.delivery_name.trim() || !data.delivery_phone.trim()) {
-      throw new Error("Name and phone are required");
+    if (
+      !data.delivery_name.trim() ||
+      !data.delivery_phone.trim() ||
+      !data.delivery_address.trim()
+    ) {
+      throw new Error("Name, phone, and delivery address are required");
+    }
+    if (!/^\d{6}$/.test(data.delivery_pincode.trim())) {
+      throw new Error("Enter a valid 6-digit delivery PIN code");
     }
     const kitchen = await loadKitchen();
     const distance = haversineKm(
@@ -822,10 +857,10 @@ export const placeOrder = createServerFn({ method: "POST" })
       `insert into orders (
         user_id, status, subtotal_paise, delivery_fee_paise, discount_paise, total_paise,
         total_calories, total_protein_g, total_carbs_g, total_fat_g,
-        delivery_name, delivery_phone, delivery_address, delivery_area,
+        delivery_name, delivery_phone, delivery_address, delivery_pincode, delivery_area,
         delivery_lat, delivery_lng, distance_km, eta_minutes, payment_method, notes
       ) values (
-        $1,'pending_payment',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19
+        $1,'pending_payment',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20
       ) returning *`,
       [
         context.userId,
@@ -840,6 +875,7 @@ export const placeOrder = createServerFn({ method: "POST" })
         data.delivery_name.trim(),
         data.delivery_phone.trim(),
         data.delivery_address.trim(),
+        data.delivery_pincode.trim(),
         data.delivery_area.trim(),
         data.delivery_lat,
         data.delivery_lng,
@@ -961,10 +997,118 @@ export const listMyOrders = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const sql = await getSql();
     const rows = await sql.query<Record<string, unknown>>(
-      "select * from orders where user_id = $1 order by id desc limit 50",
+      `select o.*, r.comment as review_comment, r.rating as review_rating,
+              r.public_consent as review_public_consent,
+              r.public_approved as review_public_approved
+       from orders o left join order_reviews r on r.order_id = o.id
+       where o.user_id = $1 order by o.id desc limit 50`,
       [context.userId],
     );
     return ordersWithItems(rows);
+  });
+
+export const submitOrderReview = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    if (typeof input !== "object" || input === null || Array.isArray(input)) {
+      throw new Error("Enter a review comment");
+    }
+    const data = input as Record<string, unknown>;
+    const orderId = data.orderId;
+    const comment = data.comment;
+    const rating = data.rating;
+    const publicConsent = data.publicConsent;
+    requirePositiveInteger(orderId, "order");
+    if (typeof comment !== "string") throw new Error("Enter a review comment");
+    const trimmedComment = comment.trim();
+    if (!trimmedComment) throw new Error("Enter a review comment");
+    if (trimmedComment.length > 1000) {
+      throw new Error("Review comments must be 1,000 characters or fewer");
+    }
+    if (typeof rating !== "number" || !Number.isInteger(rating) || rating < 1 || rating > 5) {
+      throw new Error("Choose a rating from 1 to 5 stars");
+    }
+    if (typeof publicConsent !== "boolean") {
+      throw new Error("Choose whether you agree to share your review publicly");
+    }
+    return { orderId, comment: trimmedComment, rating, publicConsent };
+  })
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    const saved = await sql.query<{ order_id: number }>(
+      `insert into order_reviews (order_id, user_id, comment, rating, public_consent)
+       select o.id, o.user_id, $3, $4, $5
+       from orders o
+       where o.id = $1 and o.user_id = $2 and o.status = 'delivered'
+       on conflict (order_id) do nothing
+       returning order_id`,
+      [data.orderId, context.userId, data.comment, data.rating, data.publicConsent],
+    );
+    if (saved[0]) return { comment: data.comment, rating: data.rating, publicConsent: data.publicConsent };
+
+    const rows = await sql.query<{ status: string }>(
+      "select status from orders where id = $1 and user_id = $2",
+      [data.orderId, context.userId],
+    );
+    if (!rows[0]) throw new Error("Order not found");
+    if (rows[0].status !== "delivered") {
+      throw new Error("You can leave feedback after the order is delivered");
+    }
+    throw new Error("Feedback has already been submitted for this order");
+  });
+
+export const getPublicOrderReviewFeed = createServerFn({ method: "GET" }).handler(async () => {
+  const sql = await getSql();
+  const publicFilter = "public_approved = true and public_consent = true and rating >= 4";
+  const [countRows, reviews] = await Promise.all([
+    sql.query<{ n: number }>(`select count(*)::int as n from order_reviews where ${publicFilter}`),
+    sql.query<Record<string, unknown>>(
+      `select id, comment, rating
+       from order_reviews
+       where ${publicFilter}
+       order by created_at desc
+       limit 12`,
+    ),
+  ]);
+  return {
+    count: countRows[0]?.n ?? 0,
+    reviews: reviews.map((row) => ({
+      id: asNum(row.id),
+      comment: String(row.comment),
+      rating: asNum(row.rating),
+    })),
+  };
+});
+
+export const setOrderReviewPublication = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: unknown) => {
+    if (typeof input !== "object" || input === null || Array.isArray(input)) {
+      throw new Error("Invalid review publication update");
+    }
+    const data = input as Record<string, unknown>;
+    requirePositiveInteger(data.orderId, "order");
+    if (typeof data.approved !== "boolean") {
+      throw new Error("Choose whether to publish the review");
+    }
+    return { orderId: data.orderId, approved: data.approved };
+  })
+  .handler(async ({ context, data }) => {
+    const role = await requireStaff(context.userId);
+    if (role !== "owner") throw new Error("Only the kitchen owner can publish reviews");
+    const sql = await getSql();
+    const updated = await sql.query<{ order_id: number }>(
+      `update order_reviews
+       set public_approved = $2
+       where order_id = $1
+         and ($2 = false or (public_consent = true and rating >= 4))
+       returning order_id`,
+      [data.orderId, data.approved],
+    );
+    if (!updated[0]) {
+      throw new Error("Review not found or not eligible for public display");
+    }
+    return { ok: true };
   });
 
 export const getMyOrder = createServerFn({ method: "GET" })
@@ -974,9 +1118,20 @@ export const getMyOrder = createServerFn({ method: "GET" })
     const sql = await getSql();
     const role = await staffRole(context.userId);
     const rows = role
-      ? await sql.query<Record<string, unknown>>("select * from orders where id = $1", [orderId])
+      ? await sql.query<Record<string, unknown>>(
+          `select o.*, r.comment as review_comment, r.rating as review_rating,
+                  r.public_consent as review_public_consent,
+                  r.public_approved as review_public_approved
+           from orders o left join order_reviews r on r.order_id = o.id
+           where o.id = $1`,
+          [orderId],
+        )
       : await sql.query<Record<string, unknown>>(
-          "select * from orders where id = $1 and user_id = $2",
+          `select o.*, r.comment as review_comment, r.rating as review_rating,
+                  r.public_consent as review_public_consent,
+                  r.public_approved as review_public_approved
+           from orders o left join order_reviews r on r.order_id = o.id
+           where o.id = $1 and o.user_id = $2`,
           [orderId, context.userId],
         );
     if (!rows[0]) throw new Error("Order not found");
@@ -1027,7 +1182,11 @@ export const listKitchenOrders = createServerFn({ method: "GET" })
     const sql = await getSql();
     const cursor = data.cursor ?? 2147483647;
     const rows = await sql.query<Record<string, unknown>>(
-      "select * from orders where id < $1 order by id desc limit 40",
+      `select o.*, r.comment as review_comment, r.rating as review_rating,
+              r.public_consent as review_public_consent,
+              r.public_approved as review_public_approved
+       from orders o left join order_reviews r on r.order_id = o.id
+       where o.id < $1 order by o.id desc limit 40`,
       [cursor],
     );
     return ordersWithItems(rows);

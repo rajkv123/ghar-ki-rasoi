@@ -96,6 +96,9 @@ export type PendingSubscriptionPayment = {
   user_id: string;
   display_name: string | null;
   phone: string | null;
+  address_line: string | null;
+  area: string | null;
+  pincode: string | null;
   upi_provider: string | null;
   payment_ref: string;
   payment_submitted_at: string | null;
@@ -136,6 +139,7 @@ export type Order = {
   delivery_name: string;
   delivery_phone: string;
   delivery_address: string;
+  delivery_pincode: string | null;
   delivery_area: string;
   delivery_lat: number;
   delivery_lng: number;
@@ -150,6 +154,10 @@ export type Order = {
   delivered_at: string | null;
   notes: string | null;
   created_at: string;
+  review_comment: string | null;
+  review_rating: number | null;
+  review_public_consent: boolean;
+  review_public_approved: boolean;
   items: OrderItem[];
 };
 

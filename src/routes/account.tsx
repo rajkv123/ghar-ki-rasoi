@@ -50,6 +50,7 @@ function AccountPage() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
+  const [pincode, setPincode] = useState("");
   const [areaId, setAreaId] = useState(DELIVERY_AREAS[0].id);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -65,6 +66,7 @@ function AccountPage() {
     setName(p.display_name ?? "");
     setPhone(p.phone ?? "");
     setAddress(p.address_line ?? "");
+    setPincode(p.pincode ?? "");
     const match = DELIVERY_AREAS.find((a) => a.name === p.area);
     if (match) setAreaId(match.id);
     if (isThemeId(p.theme)) setTheme(p.theme);
@@ -350,7 +352,7 @@ function AccountPage() {
                 address_line: address,
                 area: area.name,
                 city: area.city,
-                pincode: area.pincode,
+                pincode: pincode.trim(),
                 lat: area.lat,
                 lng: area.lng,
                 theme,
@@ -375,6 +377,19 @@ function AccountPage() {
           <div className="space-y-1.5">
             <Label htmlFor="aa">House / street</Label>
             <Input id="aa" value={address} onChange={(e) => setAddress(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="apincode">PIN code</Label>
+            <Input
+              id="apincode"
+              inputMode="numeric"
+              autoComplete="postal-code"
+              maxLength={6}
+              pattern="[0-9]{6}"
+              title="Enter a 6-digit PIN code"
+              value={pincode}
+              onChange={(e) => setPincode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="ar">Neighbourhood</Label>

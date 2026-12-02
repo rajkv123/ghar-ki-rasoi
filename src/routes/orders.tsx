@@ -1,8 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { RedirectToSignIn } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Card } from "@/components/ui/card";
+import { OrderReviewForm } from "@/components/order-review-form";
 import { UpiPay } from "@/components/upi-pay";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatInr, orderCode } from "@/lib/kitchen/format";
@@ -25,6 +27,22 @@ function OrdersPage() {
     queryFn: () => getKitchen(),
     enabled: !!user && pendingOrders,
   });
+  const hasFocusedFeedback = useRef(false);
+  useEffect(() => {
+    if (!q.data || hasFocusedFeedback.current) return;
+    const pendingFeedback = q.data.find(
+      (order) => order.status === "delivered" && !order.review_comment,
+    );
+    if (!pendingFeedback) return;
+    const section = document.getElementById(`order-feedback-${pendingFeedback.id}`);
+    if (!section) return;
+    hasFocusedFeedback.current = true;
+    const frame = window.requestAnimationFrame(() => {
+      section.focus({ preventScroll: true });
+      section.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [q.data]);
 
   if (isPending) {
     return (
@@ -83,6 +101,7 @@ function OrdersPage() {
                   <dt className="text-muted">Customer address</dt>
                   <dd className="mt-0.5 font-medium">
                     {order.delivery_address}, {order.delivery_area}
+                    {order.delivery_pincode ? ` · ${order.delivery_pincode}` : ""}
                   </dd>
                 </div>
               </dl>
@@ -107,6 +126,13 @@ function OrdersPage() {
                   <span className="font-medium tabular-nums">{order.payment_ref}</span>
                 </p>
               )}
+              <Link
+                to="/orders/$id"
+                params={{ id: String(order.id) }}
+                className="inline-flex text-sm font-medium underline-offset-4 hover:underline"
+              >
+                Order details
+              </Link>
               {order.status === "pending_payment" && kitchenQ.data && (
                 <UpiPay
                   order={order}
@@ -117,6 +143,23 @@ function OrdersPage() {
                 />
               )}
             </Card>
+            {order.status === "delivered" && (
+              <section
+                id={`order-feedback-${order.id}`}
+                aria-label={`Feedback for order ${orderCode(order.id)}`}
+                className="mt-3 scroll-mt-24"
+                tabIndex={-1}
+              >
+                <OrderReviewForm
+                  key={order.id}
+                  orderId={order.id}
+                  existingComment={order.review_comment}
+                  existingRating={order.review_rating}
+                  existingPublicConsent={order.review_public_consent}
+                  existingPublicApproved={order.review_public_approved}
+                />
+              </section>
+            )}
           </li>
         ))}
       </ul>

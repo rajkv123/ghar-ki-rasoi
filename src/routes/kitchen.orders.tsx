@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -19,6 +20,7 @@ import {
   getKitchenRole,
   listKitchenOrders,
   listPendingSubscriptionPayments,
+  setOrderReviewPublication,
   updateOrderStatus,
 } from "@/lib/kitchen/server";
 import { KITCHEN_NEXT, KITCHEN_NEXT_LABEL, ORDER_STATUS_LABEL } from "@/lib/kitchen/status";
@@ -29,6 +31,7 @@ export const Route = createFileRoute("/kitchen/orders")({
 });
 
 function KitchenOrdersPage() {
+  const { user } = useCurrentUserState();
   const [confirmingSubscription, setConfirmingSubscription] = useState<number | null>(null);
   const [confirmingOrder, setConfirmingOrder] = useState<number | null>(null);
   const [deliveryDetails, setDeliveryDetails] = useState<
@@ -44,13 +47,25 @@ function KitchenOrdersPage() {
     queryFn: () => listKitchenOrders({ data: {} }),
     refetchInterval: 12_000,
   });
+  const queryClient = useQueryClient();
+  const reviewPublication = useMutation({
+    mutationFn: (data: { orderId: number; approved: boolean }) =>
+      setOrderReviewPublication({ data }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["kitchen-orders"] });
+      toast("Homepage review visibility updated");
+    },
+  });
   const subscriptionPayments = useQuery({
     queryKey: ["pending-subscription-payments"],
     queryFn: () => listPendingSubscriptionPayments(),
     refetchInterval: 12_000,
   });
   const kitchen = useQuery({ queryKey: ["kitchen"], queryFn: () => getKitchen() });
-  const kitchenRole = useQuery({ queryKey: ["kitchen-role"], queryFn: () => getKitchenRole() });
+  const kitchenRole = useQuery({
+    queryKey: ["kitchen-role", user?.id],
+    queryFn: () => getKitchenRole(),
+  });
   const isKitchenOwner = kitchenRole.data?.role === "owner";
 
   return (
@@ -59,6 +74,13 @@ function KitchenOrdersPage() {
         <p className="mb-4 text-sm text-primary" role="alert">
           Could not verify kitchen role. WhatsApp messaging remains unavailable until your role is
           confirmed.
+        </p>
+      )}
+      {reviewPublication.isError && (
+        <p className="mb-4 text-sm text-primary" role="alert">
+          {reviewPublication.error instanceof Error
+            ? reviewPublication.error.message
+            : "Could not update review visibility"}
         </p>
       )}
       {isKitchenOwner && whatsappNotice && (
@@ -94,6 +116,13 @@ function KitchenOrdersPage() {
                     <p className="font-medium">
                       {payment.display_name || "Subscriber"} · {payment.plan_name}
                     </p>
+                    {payment.address_line && (
+                      <p className="mt-1 text-sm text-muted">
+                        Delivery: {payment.address_line}
+                        {payment.area ? `, ${payment.area}` : ""}
+                        {payment.pincode ? ` · ${payment.pincode}` : ""}
+                      </p>
+                    )}
                     <p className="text-sm text-muted">
                       {formatInr(payment.price_paise)} · UPI ref {payment.payment_ref}
                     </p>
@@ -168,6 +197,10 @@ function KitchenOrdersPage() {
       <ul className="mt-4 space-y-3">
         {(q.data ?? []).map((order) => {
           const next = KITCHEN_NEXT[order.status];
+          const canPublishReview =
+            order.review_rating !== null &&
+            order.review_rating >= 4 &&
+            order.review_public_consent;
           const delivery = deliveryDetails[order.id] ?? { name: "", phone: "", arrival: "" };
           const orderConfirmationUrl = whatsappUrl(
             order.delivery_phone,
@@ -224,6 +257,7 @@ function KitchenOrdersPage() {
                     </p>
                     <p className="text-sm text-muted">
                       {order.delivery_address}, {order.delivery_area}
+                      {order.delivery_pincode ? ` · ${order.delivery_pincode}` : ""}
                     </p>
                   </div>
                   <p className="tabular-nums">{formatInr(order.total_paise)}</p>
@@ -242,6 +276,42 @@ function KitchenOrdersPage() {
                   <p className="text-xs text-subtle">
                     UPI app: {UPI_APPS.find((app) => app.id === order.upi_provider)?.label ?? order.upi_provider}
                   </p>
+                )}
+                {order.review_comment && (
+                  <div className="rounded-md border border-border bg-bg/50 p-3">
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted">
+                      {order.review_public_approved
+                        ? "Published customer review"
+                        : "Private customer feedback"}
+                    </p>
+                    <p className="mt-2 text-xs text-muted">
+                      Rating: {order.review_rating ? `${order.review_rating}/5` : "not provided"}
+                    </p>
+                    <p className="mt-2 whitespace-pre-wrap text-sm">{order.review_comment}</p>
+                    {isKitchenOwner && canPublishReview && (
+                      <Button
+                        className="mt-3"
+                        size="sm"
+                        variant="outline"
+                        disabled={reviewPublication.isPending}
+                        onClick={() =>
+                          reviewPublication.mutate({
+                            orderId: order.id,
+                            approved: !order.review_public_approved,
+                          })
+                        }
+                      >
+                        {order.review_public_approved
+                          ? "Remove from homepage"
+                          : "Approve for homepage"}
+                      </Button>
+                    )}
+                    {isKitchenOwner && !canPublishReview && !order.review_public_approved && (
+                      <p className="mt-2 text-xs text-muted">
+                        Homepage publication needs customer consent and a 4- or 5-star rating.
+                      </p>
+                    )}
+                  </div>
                 )}
                 {isKitchenOwner && (
                   <div className="space-y-3 border-t border-border pt-3">

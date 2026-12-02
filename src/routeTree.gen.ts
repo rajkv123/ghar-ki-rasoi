@@ -14,11 +14,13 @@ import { Route as AccountRouteImport } from './routes/account'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as KitchenRouteImport } from './routes/kitchen'
 import { Route as LicenceRouteImport } from './routes/licence'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MenuRouteImport } from './routes/menu'
 import { Route as OrdersRouteImport } from './routes/orders'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SpecialsRouteImport } from './routes/specials'
 import { Route as SubscribeRouteImport } from './routes/subscribe'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
@@ -54,6 +56,11 @@ const ContactRoute = ContactRouteImport.update({
   path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const KitchenRoute = KitchenRouteImport.update({
   id: '/kitchen',
   path: '/kitchen',
@@ -77,6 +84,11 @@ const MenuRoute = MenuRouteImport.update({
 const OrdersRoute = OrdersRouteImport.update({
   id: '/orders',
   path: '/orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SpecialsRoute = SpecialsRouteImport.update({
@@ -131,11 +143,13 @@ export interface FileRoutesByFullPath {
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
   '/contact': typeof ContactRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/kitchen': typeof KitchenRouteWithChildren
   '/licence': typeof LicenceRoute
   '/login': typeof LoginRoute
   '/menu': typeof MenuRoute
   '/orders': typeof OrdersRouteWithChildren
+  '/reset-password': typeof ResetPasswordRoute
   '/specials': typeof SpecialsRoute
   '/subscribe': typeof SubscribeRoute
   '/admin/login': typeof AdminLoginRoute
@@ -152,10 +166,12 @@ export interface FileRoutesByTo {
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
   '/contact': typeof ContactRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/licence': typeof LicenceRoute
   '/login': typeof LoginRoute
   '/menu': typeof MenuRoute
   '/orders': typeof OrdersRouteWithChildren
+  '/reset-password': typeof ResetPasswordRoute
   '/specials': typeof SpecialsRoute
   '/subscribe': typeof SubscribeRoute
   '/admin/login': typeof AdminLoginRoute
@@ -173,11 +189,13 @@ export interface FileRoutesById {
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
   '/contact': typeof ContactRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/kitchen': typeof KitchenRouteWithChildren
   '/licence': typeof LicenceRoute
   '/login': typeof LoginRoute
   '/menu': typeof MenuRoute
   '/orders': typeof OrdersRouteWithChildren
+  '/reset-password': typeof ResetPasswordRoute
   '/specials': typeof SpecialsRoute
   '/subscribe': typeof SubscribeRoute
   '/admin/login': typeof AdminLoginRoute
@@ -196,11 +214,13 @@ export interface FileRouteTypes {
     | '/cart'
     | '/checkout'
     | '/contact'
+    | '/forgot-password'
     | '/kitchen'
     | '/licence'
     | '/login'
     | '/menu'
     | '/orders'
+    | '/reset-password'
     | '/specials'
     | '/subscribe'
     | '/admin/login'
@@ -217,10 +237,12 @@ export interface FileRouteTypes {
     | '/cart'
     | '/checkout'
     | '/contact'
+    | '/forgot-password'
     | '/licence'
     | '/login'
     | '/menu'
     | '/orders'
+    | '/reset-password'
     | '/specials'
     | '/subscribe'
     | '/admin/login'
@@ -237,11 +259,13 @@ export interface FileRouteTypes {
     | '/cart'
     | '/checkout'
     | '/contact'
+    | '/forgot-password'
     | '/kitchen'
     | '/licence'
     | '/login'
     | '/menu'
     | '/orders'
+    | '/reset-password'
     | '/specials'
     | '/subscribe'
     | '/admin/login'
@@ -259,11 +283,13 @@ export interface RootRouteChildren {
   CartRoute: typeof CartRoute
   CheckoutRoute: typeof CheckoutRoute
   ContactRoute: typeof ContactRoute
+  ForgotPasswordRoute: typeof ForgotPasswordRoute
   KitchenRoute: typeof KitchenRouteWithChildren
   LicenceRoute: typeof LicenceRoute
   LoginRoute: typeof LoginRoute
   MenuRoute: typeof MenuRoute
   OrdersRoute: typeof OrdersRouteWithChildren
+  ResetPasswordRoute: typeof ResetPasswordRoute
   SpecialsRoute: typeof SpecialsRoute
   SubscribeRoute: typeof SubscribeRoute
   AdminLoginRoute: typeof AdminLoginRoute
@@ -307,6 +333,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/kitchen': {
       id: '/kitchen'
       path: '/kitchen'
@@ -340,6 +373,13 @@ declare module '@tanstack/react-router' {
       path: '/orders'
       fullPath: '/orders'
       preLoaderRoute: typeof OrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/specials': {
@@ -442,11 +482,13 @@ const rootRouteChildren: RootRouteChildren = {
   CartRoute: CartRoute,
   CheckoutRoute: CheckoutRoute,
   ContactRoute: ContactRoute,
+  ForgotPasswordRoute: ForgotPasswordRoute,
   KitchenRoute: KitchenRouteWithChildren,
   LicenceRoute: LicenceRoute,
   LoginRoute: LoginRoute,
   MenuRoute: MenuRoute,
   OrdersRoute: OrdersRouteWithChildren,
+  ResetPasswordRoute: ResetPasswordRoute,
   SpecialsRoute: SpecialsRoute,
   SubscribeRoute: SubscribeRoute,
   AdminLoginRoute: AdminLoginRoute,

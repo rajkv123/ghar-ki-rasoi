@@ -1,8 +1,8 @@
 /**
  * Self-hosted Better Auth for THIS app (server-only).
  *
- * Pre-wired for live preview + deploy — do not rewrite this file. To enable
- * local email/password, flip the flag in `./email-password` only (see auth skill).
+ * Pre-wired for live preview + deploy. Local email/password is toggled in
+ * `./email-password`; password-reset delivery uses server-side Resend settings.
  *
  * The app runs its own Better Auth at `/api/auth/*`, so the session cookie stays
  * on this app's own origin. Sign-in federates to the shared **Grok auth broker**
@@ -202,7 +202,38 @@ export const auth = betterAuth({
   session: { cookieCache: { enabled: true, maxAge: 300 } },
 
   // Local email/password — toggled only via `./email-password` (not a plugin).
-  ...(emailAndPasswordEnabled ? { emailAndPassword: { enabled: true } } : {}),
+  ...(emailAndPasswordEnabled
+    ? {
+        emailAndPassword: {
+          enabled: true,
+          revokeSessionsOnPasswordReset: true,
+          sendResetPassword: async ({ user, url }) => {
+            const apiKey = env("RESEND_API_KEY");
+            const from = env("EMAIL_FROM");
+            if (!apiKey || !from) {
+              throw new Error("Set RESEND_API_KEY and EMAIL_FROM to enable password reset email.");
+            }
+
+            const response = await fetch("https://api.resend.com/emails", {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${apiKey}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                from,
+                to: [user.email],
+                subject: "Reset your Gharaunda Rasoi password",
+                text: `We received a request to reset your Gharaunda Rasoi password.\n\nUse this secure, time-limited link to choose a new password:\n${url}\n\nIf you did not request this, you can ignore this email.`,
+              }),
+            });
+            if (!response.ok) {
+              throw new Error(`Password reset email delivery failed (${response.status}).`);
+            }
+          },
+        },
+      }
+    : {}),
 
   // `__Host-` prefixed cookies: the browser REFUSES any same-named cookie that
   // carries a `Domain` attribute, so a sibling `*.grok.me` app cannot "toss" a

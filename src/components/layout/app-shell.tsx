@@ -1,10 +1,12 @@
 import { Link, useRouterState } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { ShoppingBag } from "lucide-react";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { SignedIn, UserButton } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { cartCount, useCart } from "@/lib/cart";
 import { SITE_EMAIL, SITE_LOCATION, SITE_NAME } from "@/lib/kitchen/format";
+import { getKitchenRole } from "@/lib/kitchen/server";
 import { cn } from "@/lib/utils";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -23,6 +25,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => setMounted(true), []);
   const count = mounted ? cartCount(lines) : 0;
   const { user } = useCurrentUserState();
+  const kitchenRole = useQuery({
+    queryKey: ["kitchen-role", user?.id],
+    queryFn: () => getKitchenRole(),
+    enabled: !!user,
+  });
+  const canAccessKitchen =
+    !!kitchenRole.data && (kitchenRole.data.role !== null || kitchenRole.data.canClaim);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -108,12 +117,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                 >
                   Account
                 </Link>
-                <Link
-                  to="/kitchen"
-                  className="hidden rounded-md px-3 py-2 text-sm text-muted hover:text-fg lg:inline"
-                >
-                  Kitchen
-                </Link>
+                {canAccessKitchen && (
+                  <Link
+                    to="/kitchen"
+                    className="hidden rounded-md px-3 py-2 text-sm text-muted hover:text-fg lg:inline"
+                  >
+                    Kitchen
+                  </Link>
+                )}
               </SignedIn>
             </div>
           </div>

@@ -1,7 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Smartphone } from "lucide-react";
 import { toast } from "sonner";
+import {
+  DeliveryAddressFields,
+  type DeliveryAddressDraft,
+} from "@/components/delivery-address-fields";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,11 +17,14 @@ import { WeeklyMenuPreview } from "@/components/weekly-menu-preview";
 import { RedirectToSignIn } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { formatInr, SITE_NAME } from "@/lib/kitchen/format";
+import { DELIVERY_AREAS, findArea } from "@/lib/kitchen/geo";
 import {
   createPendingSubscription,
   getKitchen,
+  getMyProfile,
   getPlans,
   getWeeklyMenu,
+  saveMyProfile,
   saveSubscriptionUpiProvider,
   submitSubscriptionPayment,
 } from "@/lib/kitchen/server";
@@ -45,8 +53,21 @@ export const Route = createFileRoute("/subscribe")({
 function SubscribePage() {
   const { plans, weeklyMenu, kitchen } = Route.useLoaderData();
   const { user } = useCurrentUserState();
+  const profileQ = useQuery({
+    queryKey: ["profile"],
+    queryFn: () => getMyProfile(),
+    enabled: !!user,
+  });
   const [busy, setBusy] = useState<number | null>(null);
   const [needAuth, setNeedAuth] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
+  const [deliveryAddress, setDeliveryAddress] = useState<DeliveryAddressDraft>({
+    name: "",
+    phone: "",
+    address: "",
+    pincode: DELIVERY_AREAS[0].pincode,
+    areaId: DELIVERY_AREAS[0].id,
+  });
   const availableDiets = availableWeeklyMenuDiets(weeklyMenu.availability);
   const [diet, setDiet] = useState<"veg" | "non-veg">(() =>
     defaultWeeklyMenuDiet(weeklyMenu.availability),
@@ -66,6 +87,7 @@ function SubscribePage() {
   const [appId, setAppId] = useState<string | null>(null);
   const [launchingAppId, setLaunchingAppId] = useState<string | null>(null);
   const [paymentError, setPaymentError] = useState<string | null>(null);
+  const deliveryArea = findArea(deliveryAddress.areaId) ?? DELIVERY_AREAS[0];
   const selectedApp = UPI_APPS.find((app) => app.id === appId);
   const qrUri = useMemo(
     () =>
@@ -89,30 +111,39 @@ function SubscribePage() {
     });
   }, [payment]);
 
+  useEffect(() => {
+    if (!selectedPlan) return;
+    document.getElementById("subscription-address")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  }, [selectedPlan]);
+
+  useEffect(() => {
+    if (profileQ.isPending) return;
+    const profile = profileQ.data;
+    const savedArea =
+      DELIVERY_AREAS.find((area) => area.name === profile?.area) ??
+      DELIVERY_AREAS.find((area) => area.pincode === profile?.pincode);
+    setDeliveryAddress((previous) => ({
+      name: profile?.display_name || user?.displayName || previous.name,
+      phone: profile?.phone ?? previous.phone,
+      address: profile?.address_line ?? previous.address,
+      pincode: profile?.pincode ?? savedArea?.pincode ?? previous.pincode,
+      areaId: savedArea?.id ?? previous.areaId,
+    }));
+  }, [profileQ.data, profileQ.isPending, user?.displayName]);
+
   if (needAuth) return <RedirectToSignIn />;
 
   const plansBySlug = new Map(plans.map((plan) => [plan.slug, plan]));
 
-  async function subscribe(plan: Plan) {
+  function choosePlan(plan: Plan) {
     if (!user) {
       setNeedAuth(true);
       return;
     }
-    setBusy(plan.id);
-    try {
-      const result = await createPendingSubscription({ data: plan.id });
-      setPayment({ plan, subscriptionId: result.id });
-      setPaymentRef("");
-      setSubmitted(false);
-      setShowQr(false);
-      setQrLocked(false);
-      setAppId(null);
-      setPaymentError(null);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not start subscription");
-    } finally {
-      setBusy(null);
-    }
+    setSelectedPlan(plan);
   }
 
   return (
@@ -184,10 +215,12 @@ function SubscribePage() {
                           </p>
                           <Button
                             className="mt-3 w-full"
-                            disabled={busy === plan.id}
-                            onClick={() => void subscribe(plan)}
+                            disabled={busy !== null}
+                            onClick={() => choosePlan(plan)}
                           >
-                            {busy === plan.id ? "Starting…" : `Choose ${size.toLowerCase()}`}
+                            {selectedPlan?.id === plan.id
+                              ? "Address selected"
+                              : `Choose ${size.toLowerCase()}`}
                           </Button>
                         </div>
                       ) : null,
@@ -214,6 +247,87 @@ function SubscribePage() {
           surcharges. Delivered by third-party couriers such as Porter, Dunzo, or Swiggy Genie.
         </p>
       </Card>
+      {selectedPlan && (
+        <Card id="subscription-address" className="mt-8 scroll-mt-24 max-w-2xl space-y-4 p-5">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted">
+              Before payment
+            </p>
+            <h2 className="mt-1 font-display text-2xl">
+              Delivery address for {selectedPlan.name}
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              This address will be saved to your profile and used for your subscription deliveries.
+            </p>
+          </div>
+          {profileQ.isError && (
+            <p className="text-sm text-primary" role="alert">
+              Could not load your saved address. Enter it below to continue.
+            </p>
+          )}
+          <form
+            className="space-y-4"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              if (!selectedPlan) return;
+              setBusy(selectedPlan.id);
+              try {
+                await saveMyProfile({
+                  data: {
+                    display_name: deliveryAddress.name,
+                    phone: deliveryAddress.phone,
+                    address_line: deliveryAddress.address,
+                    area: deliveryArea.name,
+                    city: deliveryArea.city,
+                    pincode: deliveryAddress.pincode,
+                    lat: deliveryArea.lat,
+                    lng: deliveryArea.lng,
+                    theme: profileQ.data?.theme ?? null,
+                  },
+                });
+                const result = await createPendingSubscription({ data: selectedPlan.id });
+                setPayment({ plan: selectedPlan, subscriptionId: result.id });
+                setSelectedPlan(null);
+                setPaymentRef("");
+                setSubmitted(false);
+                setShowQr(false);
+                setQrLocked(false);
+                setAppId(null);
+                setPaymentError(null);
+              } catch (err) {
+                toast.error(err instanceof Error ? err.message : "Could not start subscription");
+              } finally {
+                setBusy(null);
+              }
+            }}
+          >
+            {profileQ.isPending ? (
+              <p className="text-sm text-muted" role="status">
+                Loading your saved delivery address…
+              </p>
+            ) : (
+              <DeliveryAddressFields
+                value={deliveryAddress}
+                setValue={setDeliveryAddress}
+                hasSavedAddress={Boolean(profileQ.data?.address_line)}
+              />
+            )}
+            <div className="flex flex-wrap gap-3">
+              <Button type="submit" disabled={busy !== null || profileQ.isPending}>
+                {busy === selectedPlan.id ? "Saving address…" : "Save address & continue to payment"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy !== null}
+                onClick={() => setSelectedPlan(null)}
+              >
+                Cancel
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
       <p className="mt-8 text-sm text-muted">
         Manage your plan from{" "}
         <Link to="/account" className="underline-offset-4 hover:underline">

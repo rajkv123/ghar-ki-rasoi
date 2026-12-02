@@ -1,24 +1,86 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Bike, Leaf, ShieldCheck, UtensilsCrossed } from "lucide-react";
+import {
+  ArrowRight,
+  Bike,
+  ExternalLink,
+  Leaf,
+  MapPin,
+  ShieldCheck,
+  Star,
+  StarHalf,
+  UtensilsCrossed,
+} from "lucide-react";
 import { toast } from "sonner";
 import { DishCard, SpecialStrip } from "@/components/dish-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { A_LA_CARTE_STATES, DAILY_BOARD_STATES } from "@/lib/kitchen/catalog";
-import { getCatalog, getKitchen, getPlans } from "@/lib/kitchen/server";
+import {
+  getCatalog,
+  getKitchen,
+  getPlans,
+  getPublicOrderReviewFeed,
+} from "@/lib/kitchen/server";
 import { formatInr, SITE_EMAIL, SITE_LOCATION, SITE_NAME } from "@/lib/kitchen/format";
+
+const GOOGLE_REVIEWS = [
+  {
+    name: "Rahul",
+    address: "Aratt Felcita, Begur Mylsandra Road",
+    quote: "Highly recommend this for anyone craving tasty and hygienic home-style food.",
+    rating: 5,
+    url: "https://www.google.com/maps/contrib/118377253241297680879?hl=en-IN",
+  },
+  {
+    name: "Surbhi",
+    address: "Aratt Felcita, Begur Mylsandra Road",
+    quote: "Bold flavors, tender chicken - a true homemade classic done right!",
+    rating: 5,
+    url: "https://www.google.com/maps/contrib/108590999726095491577?hl=en-IN",
+  },
+  {
+    name: "Vipul",
+    address: "Eternity Ecstasy, Begur Mylsandra Road",
+    quote: "The dal and rice, priced at a mere 75 rupees, offer outstanding value",
+    rating: 5,
+    url: "https://www.google.com/maps/contrib/117592125771284199772?hl=en-IN",
+  },
+] as const;
+
+function ReviewStars({ rating }: { rating: number }) {
+  return (
+    <div
+      role="img"
+      aria-label={`${rating} out of 5 stars`}
+      className="flex items-center gap-0.5 text-primary"
+    >
+      {Array.from({ length: 5 }, (_, index) => (
+        <Star
+          key={index}
+          aria-hidden="true"
+          className={`size-4 ${index < rating ? "fill-current" : ""}`}
+        />
+      ))}
+    </div>
+  );
+}
 
 export const Route = createFileRoute("/")({
   loader: async () => {
-    const [kitchen, catalog, plans] = await Promise.all([getKitchen(), getCatalog(), getPlans()]);
-    return { kitchen, catalog, plans };
+    const [kitchen, catalog, plans, publicOrderReviews] = await Promise.all([
+      getKitchen(),
+      getCatalog(),
+      getPlans(),
+      getPublicOrderReviewFeed(),
+    ]);
+    return { kitchen, catalog, plans, publicOrderReviews };
   },
   component: Home,
 });
 
 function Home() {
-  const { kitchen, catalog, plans } = Route.useLoaderData();
+  const { kitchen, catalog, plans, publicOrderReviews } = Route.useLoaderData();
   const specials = catalog.filter(
     (d) => d.is_weekly_special && A_LA_CARTE_STATES.has(d.state_origin),
   );
@@ -34,7 +96,7 @@ function Home() {
           <img src="/dishes/hero-kitchen.jpg" alt="" className="size-full object-cover" />
           <div className="absolute inset-0 bg-[linear-gradient(to_right,color-mix(in_oklab,var(--tg-bg)_88%,transparent)_0%,color-mix(in_oklab,var(--tg-bg)_55%,transparent)_55%,color-mix(in_oklab,var(--tg-bg)_28%,transparent)_100%)]" />
         </div>
-        <div className="relative mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[1.1fr_0.9fr]">
+        <div className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
           <div className="stagger-in max-w-xl space-y-5">
             <p className="text-sm font-semibold tracking-wide">{SITE_NAME}</p>
             <Badge tone="accent">Home kitchen · {SITE_LOCATION}</Badge>
@@ -135,6 +197,105 @@ function Home() {
             <p className="mt-2 text-sm text-muted">{f.body}</p>
           </Card>
         ))}
+      </section>
+
+      <section
+        aria-labelledby="google-reviews-title"
+        className="mx-auto max-w-6xl px-4 py-8 sm:px-6"
+      >
+        <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
+          <Card className="p-6 sm:p-8">
+            <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted">
+              Google review summary
+            </p>
+            <h2 id="google-reviews-title" className="mt-2 font-display text-3xl">
+              Good food, good people
+            </h2>
+            <div className="mt-5 flex items-center gap-3">
+              <span className="font-display text-4xl font-medium tabular-nums">4.6</span>
+              <div>
+                <div
+                  aria-label="Google rating: 4.6 out of 5"
+                  className="flex items-center gap-0.5 text-primary"
+                >
+                  {Array.from({ length: 4 }, (_, index) => (
+                    <Star key={index} aria-hidden="true" className="size-4 fill-current" />
+                  ))}
+                  <StarHalf aria-hidden="true" className="size-4 fill-current" />
+                </div>
+                <p className="text-sm text-muted">Google rating</p>
+              </div>
+            </div>
+            <p className="mt-4 text-sm font-medium">
+              {GOOGLE_REVIEWS.length + publicOrderReviews.count} public reviews
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              Includes {GOOGLE_REVIEWS.length} featured Google quotes and{" "}
+              {publicOrderReviews.count} owner-approved customer reviews.
+            </p>
+            <p className="mt-5 text-sm leading-relaxed text-muted">
+              Guests praise flavorful, hygienic home-style meals, including North Indian dishes and
+              no-onion-or-garlic options. They also appreciate generous portions, fair prices,
+              consistent quality, timely delivery, and responsive staff who accommodate requests.
+            </p>
+          </Card>
+          <div
+            aria-label="Customer reviews"
+            className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3"
+            role="list"
+            tabIndex={0}
+          >
+            {publicOrderReviews.reviews.map((review) => (
+              <Card
+                key={`order-review-${review.id}`}
+                className="flex w-[min(86vw,22rem)] shrink-0 snap-start flex-col justify-between gap-5 p-5"
+                role="listitem"
+              >
+                <div className="space-y-3">
+                  <blockquote className="font-display text-lg leading-snug">
+                    “{review.comment}”
+                  </blockquote>
+                  <ReviewStars rating={review.rating} />
+                </div>
+                <p className="text-sm text-muted">Customer review</p>
+              </Card>
+            ))}
+            {GOOGLE_REVIEWS.map((review) => (
+              <Card
+                key={review.url}
+                className="flex w-[min(86vw,22rem)] shrink-0 snap-start flex-col justify-between gap-5 p-5"
+                role="listitem"
+              >
+                <div className="space-y-3">
+                  <blockquote className="font-display text-lg leading-snug">
+                    “{review.quote}”
+                  </blockquote>
+                  <ReviewStars rating={review.rating} />
+                </div>
+                <div className="space-y-2">
+                  <a
+                    href={review.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-fg"
+                  >
+                    {review.name}
+                    <ExternalLink aria-hidden="true" className="size-3.5" />
+                  </a>
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(review.address)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-1.5 text-xs text-muted hover:text-fg"
+                  >
+                    <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
+                    {review.address}
+                  </a>
+                </div>
+              </Card>
+            ))}
+          </div>
+        </div>
       </section>
 
       {starter && (

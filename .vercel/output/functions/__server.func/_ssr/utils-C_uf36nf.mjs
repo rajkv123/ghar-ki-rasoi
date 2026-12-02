@@ -1,8 +1,8 @@
 import { a as getServerFnById, i as TSS_SERVER_FUNCTION, r as createServerFn } from "./ssr.mjs";
-import { a as UPI_APPS, o as authMiddleware } from "./upi-B_Cos_Rj.mjs";
+import { a as UPI_APPS, o as authMiddleware } from "./upi-B6XDm2Ej.mjs";
 import { n as clsx } from "../_libs/class-variance-authority+clsx.mjs";
 import { t as twMerge } from "../_libs/tailwind-merge.mjs";
-//#region node_modules/.nitro/vite/services/ssr/assets/server-DH6eJitk.js
+//#region node_modules/.nitro/vite/services/ssr/assets/server-AL5d1FiY.js
 var createSsrRpc = (functionId) => {
 	const url = "/_serverFn/" + functionId;
 	const serverFnMeta = { id: functionId };
@@ -77,6 +77,38 @@ var saveOrderUpiProvider = createServerFn({ method: "POST" }).middleware([authMi
 }).handler(createSsrRpc("d2ffcb6ef465e38d4e42e72078eb242051232c26d91996d7cddecf08a548f89d"));
 var confirmOrderPayment = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((orderId) => orderId).handler(createSsrRpc("1303a99bdb53dd4b16af0d4b02cfab8d1a1579f6f2488e379ea498f6229204a2"));
 var listMyOrders = createServerFn({ method: "GET" }).middleware([authMiddleware]).handler(createSsrRpc("efe4f43321c99a062bc2fd37affd27e8017b384990d7e98d9b54e7c3f96d8bdf"));
+var submitOrderReview = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input) => {
+	if (typeof input !== "object" || input === null || Array.isArray(input)) throw new Error("Enter a review comment");
+	const data = input;
+	const orderId = data.orderId;
+	const comment = data.comment;
+	const rating = data.rating;
+	const publicConsent = data.publicConsent;
+	requirePositiveInteger(orderId, "order");
+	if (typeof comment !== "string") throw new Error("Enter a review comment");
+	const trimmedComment = comment.trim();
+	if (!trimmedComment) throw new Error("Enter a review comment");
+	if (trimmedComment.length > 1e3) throw new Error("Review comments must be 1,000 characters or fewer");
+	if (typeof rating !== "number" || !Number.isInteger(rating) || rating < 1 || rating > 5) throw new Error("Choose a rating from 1 to 5 stars");
+	if (typeof publicConsent !== "boolean") throw new Error("Choose whether you agree to share your review publicly");
+	return {
+		orderId,
+		comment: trimmedComment,
+		rating,
+		publicConsent
+	};
+}).handler(createSsrRpc("62b6ef37b0d87bbb13569a8b1bd99faa84d3a39bb8d57278f1cb32c445b07ee1"));
+var getPublicOrderReviewFeed = createServerFn({ method: "GET" }).handler(createSsrRpc("08a5628a2d4a7e1d3808a857f6bd59f50b1716fb1e92ddcfdbe3033ad80385fc"));
+var setOrderReviewPublication = createServerFn({ method: "POST" }).middleware([authMiddleware]).validator((input) => {
+	if (typeof input !== "object" || input === null || Array.isArray(input)) throw new Error("Invalid review publication update");
+	const data = input;
+	requirePositiveInteger(data.orderId, "order");
+	if (typeof data.approved !== "boolean") throw new Error("Choose whether to publish the review");
+	return {
+		orderId: data.orderId,
+		approved: data.approved
+	};
+}).handler(createSsrRpc("687816488577c3af9b447e66425c1308be649a4cf6038e03be6c698433544ab6"));
 var getMyOrder = createServerFn({ method: "GET" }).middleware([authMiddleware]).validator((orderId) => orderId).handler(createSsrRpc("581d234b321046908421d3231875f3fb9a44ddcb78dc0976810ceef7f18dec28"));
 var getKitchenStats = createServerFn({ method: "GET" }).middleware([authMiddleware]).handler(createSsrRpc("706a008836fe465bab12b9e3555a51a600419d47b750bd9d38d45f6d2049fd34"));
 var listKitchenOrders = createServerFn({ method: "GET" }).middleware([authMiddleware]).validator((data) => data ?? {}).handler(createSsrRpc("442f54f1522143908a2131c5a9df5ffa9073468227cc490b27aab7a3da462a83"));
@@ -102,4 +134,4 @@ function cn(...inputs) {
 	return twMerge(clsx(inputs));
 }
 //#endregion
-export { scheduleSubscriptionPause as A, saveKitchenSettings as C, saveOrderUpiProvider as D, saveMySubscriptionDates as E, submitSubscriptionPayment as M, submitUpiRef as N, saveSubscriptionUpiProvider as O, updateOrderStatus as P, resumeSubscription as S, saveMyProfile as T, listKitchenMenu as _, confirmSubscriptionPayment as a, listPendingSubscriptionPayments as b, getCatalog as c, getKitchenStats as d, getMyOrder as f, getWeeklyMenu as g, getPlans as h, confirmOrderPayment as i, setMenuAvailability as j, saveWeeklyMenu as k, getKitchen as l, getMySubscription as m, cancelMySubscription as n, createPendingSubscription as o, getMyProfile as p, claimKitchen as r, createSsrRpc as s, cn as t, getKitchenRole as u, listKitchenOrders as v, saveMenuItem as w, placeOrder as x, listMyOrders as y };
+export { scheduleSubscriptionPause as A, saveKitchenSettings as C, saveOrderUpiProvider as D, saveMySubscriptionDates as E, submitUpiRef as F, updateOrderStatus as I, setOrderReviewPublication as M, submitOrderReview as N, saveSubscriptionUpiProvider as O, submitSubscriptionPayment as P, resumeSubscription as S, saveMyProfile as T, listKitchenMenu as _, confirmSubscriptionPayment as a, listPendingSubscriptionPayments as b, getKitchen as c, getMyOrder as d, getMyProfile as f, getWeeklyMenu as g, getPublicOrderReviewFeed as h, confirmOrderPayment as i, setMenuAvailability as j, saveWeeklyMenu as k, getKitchenRole as l, getPlans as m, cancelMySubscription as n, createPendingSubscription as o, getMySubscription as p, claimKitchen as r, getCatalog as s, cn as t, getKitchenStats as u, listKitchenOrders as v, saveMenuItem as w, placeOrder as x, listMyOrders as y };

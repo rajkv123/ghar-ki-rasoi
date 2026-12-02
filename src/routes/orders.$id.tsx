@@ -5,6 +5,7 @@ import { UpiPay } from "@/components/upi-pay";
 import { CalorieMeter } from "@/components/calorie-meter";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { OrderReviewForm } from "@/components/order-review-form";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { formatInr, orderCode } from "@/lib/kitchen/format";
 import { getMyOrder } from "@/lib/kitchen/server";
@@ -30,7 +31,6 @@ function OrderDetailPage() {
         : false;
     },
   });
-
   if (isPending) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-10">
@@ -102,6 +102,7 @@ function OrderDetailPage() {
             <dt className="text-muted">Customer address</dt>
             <dd className="mt-0.5 font-medium">
               {order.delivery_address}, {order.delivery_area}
+              {order.delivery_pincode ? ` · ${order.delivery_pincode}` : ""}
             </dd>
           </div>
           <div className="flex justify-between gap-3 border-t border-border pt-3 font-semibold">
@@ -163,6 +164,16 @@ function OrderDetailPage() {
           />
         </div>
       </Card>
+      {order.status === "delivered" && (
+        <OrderReviewForm
+          key={order.id}
+          orderId={order.id}
+          existingComment={order.review_comment}
+          existingRating={order.review_rating}
+          existingPublicConsent={order.review_public_consent}
+          existingPublicApproved={order.review_public_approved}
+        />
+      )}
     </div>
   );
 }

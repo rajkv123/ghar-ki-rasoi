@@ -22,7 +22,7 @@ function KitchenLayout() {
   const { user, isPending } = useCurrentUserState();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const roleQ = useQuery({
-    queryKey: ["kitchen-role"],
+    queryKey: ["kitchen-role", user?.id],
     queryFn: () => getKitchenRole(),
     enabled: !!user,
   });
