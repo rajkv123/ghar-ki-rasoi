@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   Bike,
-  ExternalLink,
   Leaf,
   MapPin,
   ShieldCheck,
@@ -30,21 +29,18 @@ const GOOGLE_REVIEWS = [
     address: "Aratt Felcita, Begur Mylsandra Road",
     quote: "Highly recommend this for anyone craving tasty and hygienic home-style food.",
     rating: 5,
-    url: "https://www.google.com/maps/contrib/118377253241297680879?hl=en-IN",
   },
   {
     name: "Surbhi",
     address: "Aratt Felcita, Begur Mylsandra Road",
     quote: "Bold flavors, tender chicken - a true homemade classic done right!",
     rating: 5,
-    url: "https://www.google.com/maps/contrib/108590999726095491577?hl=en-IN",
   },
   {
     name: "Vipul",
     address: "Eternity Ecstasy, Begur Mylsandra Road",
     quote: "The dal and rice, priced at a mere 75 rupees, offer outstanding value",
     rating: 5,
-    url: "https://www.google.com/maps/contrib/117592125771284199772?hl=en-IN",
   },
 ] as const;
 
@@ -272,7 +268,7 @@ function Home() {
             ))}
             {GOOGLE_REVIEWS.map((review) => (
               <Card
-                key={review.url}
+                key={review.name}
                 className="flex w-[min(86vw,22rem)] shrink-0 snap-start flex-col justify-between gap-5 p-5"
                 role="listitem"
               >
@@ -283,15 +279,7 @@ function Home() {
                   <ReviewStars rating={review.rating} />
                 </div>
                 <div className="space-y-2">
-                  <a
-                    href={review.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-fg"
-                  >
-                    {review.name}
-                    <ExternalLink aria-hidden="true" className="size-3.5" />
-                  </a>
+                  <p className="text-sm font-medium text-muted">{review.name}</p>
                   <a
                     href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(review.address)}`}
                     target="_blank"
