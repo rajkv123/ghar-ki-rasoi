@@ -1,0 +1,105 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  availableWeeklyMenuDiets,
+  createEmptyWeeklyMenu,
+  defaultWeeklyMenuDiet,
+  normalizeWeeklyMenu,
+  weeklyMenuDishOptions,
+} from "./weekly-menu.ts";
+
+test("reports only menu types enabled by the kitchen", () => {
+  assert.deepEqual(availableWeeklyMenuDiets({ veg: true, nonVeg: false }), ["veg"]);
+  assert.deepEqual(availableWeeklyMenuDiets({ veg: false, nonVeg: true }), ["non-veg"]);
+  assert.deepEqual(availableWeeklyMenuDiets({ veg: false, nonVeg: false }), []);
+  assert.equal(defaultWeeklyMenuDiet({ veg: true, nonVeg: true }), "veg");
+  assert.equal(defaultWeeklyMenuDiet({ veg: false, nonVeg: true }), "non-veg");
+});
+
+test("creates an editable slot for every day, meal, and menu category", () => {
+  const entries = createEmptyWeeklyMenu();
+  const keys = new Set(
+    entries.map(
+      (entry) => `${entry.is_veg}:${entry.day_of_week}:${entry.meal_slot}:${entry.category}`,
+    ),
+  );
+
+  assert.equal(entries.length, 140);
+  assert.equal(keys.size, 140);
+  assert.ok(entries.every((entry) => entry.dish_name === ""));
+});
+
+test("fills missing weekly menu slots when normalizing persisted entries", () => {
+  const entries = normalizeWeeklyMenu([
+    { day_of_week: 0, meal_slot: "lunch", category: "bread", is_veg: true, dish_name: "Roti" },
+    {
+      day_of_week: 0,
+      meal_slot: "lunch",
+      category: "curry",
+      is_veg: false,
+      dish_name: "Butter Chicken",
+    },
+  ]);
+  const mondayLunchBread = entries.find(
+    (entry) =>
+      entry.is_veg &&
+      entry.day_of_week === 0 &&
+      entry.meal_slot === "lunch" &&
+      entry.category === "bread",
+  );
+  const sundayDinnerDal = entries.find(
+    (entry) =>
+      !entry.is_veg &&
+      entry.day_of_week === 6 &&
+      entry.meal_slot === "dinner" &&
+      entry.category === "dal",
+  );
+  const mondayLunchNonVegCurry = entries.find(
+    (entry) =>
+      !entry.is_veg &&
+      entry.day_of_week === 0 &&
+      entry.meal_slot === "lunch" &&
+      entry.category === "curry",
+  );
+
+  assert.equal(entries.length, 140);
+  assert.equal(mondayLunchBread?.dish_name, "Roti");
+  assert.equal(sundayDinnerDal?.dish_name, "");
+  assert.equal(mondayLunchNonVegCurry?.dish_name, "Butter Chicken");
+});
+
+test("provides spreadsheet choices and matching kitchen dishes without fixing a day", () => {
+  const choices = weeklyMenuDishOptions(
+    "curry",
+    [
+      { name: "Seasonal Curry", category: "curry", is_veg: true },
+      { name: "Weekly Special", category: "special", is_veg: true },
+      { name: "Jeera Rice", category: "rice", is_veg: true },
+    ],
+    "veg",
+    "Older saved curry",
+  );
+
+  assert.ok(choices.includes("Aloo Gobi"));
+  assert.ok(choices.includes("Seasonal Curry"));
+  assert.ok(choices.includes("Weekly Special"));
+  assert.ok(choices.includes("Older saved curry"));
+  assert.ok(!choices.includes("Jeera Rice"));
+  assert.ok(createEmptyWeeklyMenu().every((entry) => entry.dish_name === ""));
+});
+
+test("provides non-veg curries and filters kitchen catalog choices by diet", () => {
+  const choices = weeklyMenuDishOptions(
+    "curry",
+    [
+      { name: "Chicken Curry", category: "special", is_veg: false },
+      { name: "Aloo Gobi", category: "curry", is_veg: true },
+    ],
+    "non-veg",
+  );
+
+  assert.ok(choices.includes("Butter Chicken"));
+  assert.ok(choices.includes("Chicken Curry"));
+  assert.ok(choices.includes("Egg Curry"));
+  assert.ok(!choices.includes("Aloo Gobi"));
+});
