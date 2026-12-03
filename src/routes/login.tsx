@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { GROK_PROVIDERS, authClient, authEnabled, signIn } from "@/lib/auth/client";
+import { authClient, authEnabled } from "@/lib/auth/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -101,20 +101,6 @@ function Login() {
           </div>
         ) : authEnabled ? (
           <>
-            <div className="space-y-2">
-              {GROK_PROVIDERS.map((p) => (
-                <Button
-                  key={p.providerId}
-                  type="button"
-                  variant="outline"
-                  className="w-full"
-                  onClick={() => signIn(p.providerId, { callbackURL: redirectTo })}
-                >
-                  Continue with {p.label}
-                </Button>
-              ))}
-            </div>
-            <p className="text-center text-xs uppercase tracking-[0.16em] text-subtle">or email</p>
             <form
               className="space-y-3"
               onSubmit={async (e) => {

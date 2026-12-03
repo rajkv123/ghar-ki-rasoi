@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { authClient } from "@/lib/auth/client";
+import { authClient, authEnabled } from "@/lib/auth/client";
 import { SITE_NAME } from "@/lib/kitchen/format";
 
 export const Route = createFileRoute("/reset-password")({
@@ -32,7 +32,11 @@ function ResetPassword() {
             Use at least 8 characters. Your password is never sent by email.
           </p>
         </div>
-        {complete ? (
+        {!authEnabled ? (
+          <p className="text-sm text-muted">
+            Password reset is unavailable while sign-in is disabled.
+          </p>
+        ) : complete ? (
           <div className="space-y-3">
             <p className="text-sm" role="status">
               Your password has been updated. You can now sign in with it.

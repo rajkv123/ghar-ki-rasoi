@@ -26,7 +26,9 @@ function ForgotPassword() {
           </p>
         </div>
         {!authEnabled ? (
-          <p className="text-sm text-muted">Password reset is unavailable while sign-in is disabled.</p>
+          <p className="text-sm text-muted">
+            Password reset is unavailable while sign-in is disabled.
+          </p>
         ) : sent ? (
           <p className="text-sm" role="status">
             If an account uses that email, a password reset link is on its way. The link expires
