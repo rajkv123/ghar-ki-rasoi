@@ -214,6 +214,14 @@ export const auth = betterAuth({
               throw new Error("Set RESEND_API_KEY and EMAIL_FROM to enable password reset email.");
             }
 
+            const resetUrl = new URL(url);
+            if (!resetUrl.searchParams.get("callbackURL")) {
+              resetUrl.searchParams.set(
+                "callbackURL",
+                new URL("/reset-password", resetUrl.origin).toString(),
+              );
+            }
+
             const response = await fetch("https://api.resend.com/emails", {
               method: "POST",
               headers: {
@@ -224,7 +232,7 @@ export const auth = betterAuth({
                 from,
                 to: [user.email],
                 subject: "Reset your Gharaunda Rasoi password",
-                text: `We received a request to reset your Gharaunda Rasoi password.\n\nUse this secure, time-limited link to choose a new password:\n${url}\n\nIf you did not request this, you can ignore this email.`,
+                text: `We received a request to reset your Gharaunda Rasoi password.\n\nUse this secure, time-limited link to choose a new password:\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`,
               }),
             });
             if (!response.ok) {
