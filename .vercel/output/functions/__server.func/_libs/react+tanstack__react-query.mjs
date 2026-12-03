@@ -427,4 +427,4 @@ function useMutation(options, queryClient) {
 	};
 }
 //#endregion
-export { require_jsx_runtime as i, useQuery as n, QueryClientProvider as r, useMutation as t };
+export { require_jsx_runtime as a, useQueryClient as i, useQuery as n, QueryClientProvider as r, useMutation as t };

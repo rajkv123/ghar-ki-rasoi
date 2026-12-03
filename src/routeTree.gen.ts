@@ -13,13 +13,17 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as CheckoutRouteImport } from './routes/checkout'
+import { Route as ContactRouteImport } from './routes/contact'
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as KitchenRouteImport } from './routes/kitchen'
 import { Route as LicenceRouteImport } from './routes/licence'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MenuRouteImport } from './routes/menu'
 import { Route as OrdersRouteImport } from './routes/orders'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SpecialsRouteImport } from './routes/specials'
 import { Route as SubscribeRouteImport } from './routes/subscribe'
+import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as KitchenIndexRouteImport } from './routes/kitchen.index'
 import { Route as KitchenMenuRouteImport } from './routes/kitchen.menu'
 import { Route as KitchenOrdersRouteImport } from './routes/kitchen.orders'
@@ -47,6 +51,16 @@ const CheckoutRoute = CheckoutRouteImport.update({
   path: '/checkout',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const KitchenRoute = KitchenRouteImport.update({
   id: '/kitchen',
   path: '/kitchen',
@@ -72,6 +86,11 @@ const OrdersRoute = OrdersRouteImport.update({
   path: '/orders',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SpecialsRoute = SpecialsRouteImport.update({
   id: '/specials',
   path: '/specials',
@@ -80,6 +99,11 @@ const SpecialsRoute = SpecialsRouteImport.update({
 const SubscribeRoute = SubscribeRouteImport.update({
   id: '/subscribe',
   path: '/subscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminLoginRoute = AdminLoginRouteImport.update({
+  id: '/admin/login',
+  path: '/admin/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const KitchenIndexRoute = KitchenIndexRouteImport.update({
@@ -118,13 +142,17 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
+  '/contact': typeof ContactRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/kitchen': typeof KitchenRouteWithChildren
   '/licence': typeof LicenceRoute
   '/login': typeof LoginRoute
   '/menu': typeof MenuRoute
   '/orders': typeof OrdersRouteWithChildren
+  '/reset-password': typeof ResetPasswordRoute
   '/specials': typeof SpecialsRoute
   '/subscribe': typeof SubscribeRoute
+  '/admin/login': typeof AdminLoginRoute
   '/kitchen/menu': typeof KitchenMenuRoute
   '/kitchen/orders': typeof KitchenOrdersRoute
   '/kitchen/settings': typeof KitchenSettingsRoute
@@ -137,12 +165,16 @@ export interface FileRoutesByTo {
   '/account': typeof AccountRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
+  '/contact': typeof ContactRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/licence': typeof LicenceRoute
   '/login': typeof LoginRoute
   '/menu': typeof MenuRoute
   '/orders': typeof OrdersRouteWithChildren
+  '/reset-password': typeof ResetPasswordRoute
   '/specials': typeof SpecialsRoute
   '/subscribe': typeof SubscribeRoute
+  '/admin/login': typeof AdminLoginRoute
   '/kitchen/menu': typeof KitchenMenuRoute
   '/kitchen/orders': typeof KitchenOrdersRoute
   '/kitchen/settings': typeof KitchenSettingsRoute
@@ -156,13 +188,17 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
+  '/contact': typeof ContactRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/kitchen': typeof KitchenRouteWithChildren
   '/licence': typeof LicenceRoute
   '/login': typeof LoginRoute
   '/menu': typeof MenuRoute
   '/orders': typeof OrdersRouteWithChildren
+  '/reset-password': typeof ResetPasswordRoute
   '/specials': typeof SpecialsRoute
   '/subscribe': typeof SubscribeRoute
+  '/admin/login': typeof AdminLoginRoute
   '/kitchen/menu': typeof KitchenMenuRoute
   '/kitchen/orders': typeof KitchenOrdersRoute
   '/kitchen/settings': typeof KitchenSettingsRoute
@@ -177,13 +213,17 @@ export interface FileRouteTypes {
     | '/account'
     | '/cart'
     | '/checkout'
+    | '/contact'
+    | '/forgot-password'
     | '/kitchen'
     | '/licence'
     | '/login'
     | '/menu'
     | '/orders'
+    | '/reset-password'
     | '/specials'
     | '/subscribe'
+    | '/admin/login'
     | '/kitchen/menu'
     | '/kitchen/orders'
     | '/kitchen/settings'
@@ -196,12 +236,16 @@ export interface FileRouteTypes {
     | '/account'
     | '/cart'
     | '/checkout'
+    | '/contact'
+    | '/forgot-password'
     | '/licence'
     | '/login'
     | '/menu'
     | '/orders'
+    | '/reset-password'
     | '/specials'
     | '/subscribe'
+    | '/admin/login'
     | '/kitchen/menu'
     | '/kitchen/orders'
     | '/kitchen/settings'
@@ -214,13 +258,17 @@ export interface FileRouteTypes {
     | '/account'
     | '/cart'
     | '/checkout'
+    | '/contact'
+    | '/forgot-password'
     | '/kitchen'
     | '/licence'
     | '/login'
     | '/menu'
     | '/orders'
+    | '/reset-password'
     | '/specials'
     | '/subscribe'
+    | '/admin/login'
     | '/kitchen/menu'
     | '/kitchen/orders'
     | '/kitchen/settings'
@@ -234,13 +282,17 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   CartRoute: typeof CartRoute
   CheckoutRoute: typeof CheckoutRoute
+  ContactRoute: typeof ContactRoute
+  ForgotPasswordRoute: typeof ForgotPasswordRoute
   KitchenRoute: typeof KitchenRouteWithChildren
   LicenceRoute: typeof LicenceRoute
   LoginRoute: typeof LoginRoute
   MenuRoute: typeof MenuRoute
   OrdersRoute: typeof OrdersRouteWithChildren
+  ResetPasswordRoute: typeof ResetPasswordRoute
   SpecialsRoute: typeof SpecialsRoute
   SubscribeRoute: typeof SubscribeRoute
+  AdminLoginRoute: typeof AdminLoginRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
@@ -272,6 +324,20 @@ declare module '@tanstack/react-router' {
       path: '/checkout'
       fullPath: '/checkout'
       preLoaderRoute: typeof CheckoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/kitchen': {
@@ -309,6 +375,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrdersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/specials': {
       id: '/specials'
       path: '/specials'
@@ -321,6 +394,13 @@ declare module '@tanstack/react-router' {
       path: '/subscribe'
       fullPath: '/subscribe'
       preLoaderRoute: typeof SubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/login': {
+      id: '/admin/login'
+      path: '/admin/login'
+      fullPath: '/admin/login'
+      preLoaderRoute: typeof AdminLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/kitchen/': {
@@ -401,13 +481,17 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   CartRoute: CartRoute,
   CheckoutRoute: CheckoutRoute,
+  ContactRoute: ContactRoute,
+  ForgotPasswordRoute: ForgotPasswordRoute,
   KitchenRoute: KitchenRouteWithChildren,
   LicenceRoute: LicenceRoute,
   LoginRoute: LoginRoute,
   MenuRoute: MenuRoute,
   OrdersRoute: OrdersRouteWithChildren,
+  ResetPasswordRoute: ResetPasswordRoute,
   SpecialsRoute: SpecialsRoute,
   SubscribeRoute: SubscribeRoute,
+  AdminLoginRoute: AdminLoginRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport
