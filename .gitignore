@@ -6,8 +6,10 @@
 node_modules/
 .node_modules/
 dist/
+.vercel/
 .tanstack/
 artifacts/
+.output
 
 # Local environment and secrets
 .env
@@ -24,3 +26,4 @@ artifacts/
 Thumbs.db
 .DS_Store
 node_modules
+

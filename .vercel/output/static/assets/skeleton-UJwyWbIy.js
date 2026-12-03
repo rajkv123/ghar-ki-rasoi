@@ -1,1 +1,0 @@
-import{r as e,t}from"./utils-D0icuJXL.js";var n=e();function r({className:e}){return(0,n.jsx)(`div`,{className:t(`animate-pulse rounded-md bg-fg/8`,e),"aria-hidden":!0})}export{r as t};
