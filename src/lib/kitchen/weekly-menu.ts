@@ -31,7 +31,7 @@ export const WEEKLY_MENU_DISH_OPTIONS: Record<
   Record<WeeklyMenuCategory, string[]>
 > = {
   veg: {
-    bread: ["Roti", "Paratha"],
+    bread: ["Chapati", "2 Chapati", "3 Chapati", "4 Chapati", "5 Chapati", "Paratha"],
     rice: ["Plain Rice", "Jeera Rice", "Lemon Rice"],
     curry: [
       "Aloo Gobi",
@@ -57,7 +57,7 @@ export const WEEKLY_MENU_DISH_OPTIONS: Record<
     ],
   },
   "non-veg": {
-    bread: ["Roti", "Paratha"],
+    bread: ["Chapati", "2 Chapati", "3 Chapati", "4 Chapati", "5 Chapati", "Paratha"],
     rice: ["Plain Rice", "Jeera Rice", "Lemon Rice"],
     curry: [
       "Butter Chicken",

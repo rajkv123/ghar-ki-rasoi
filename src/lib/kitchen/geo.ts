@@ -159,6 +159,22 @@ export const DELIVERY_AREAS: DeliveryArea[] = [
     lng: 77.6230028,
   },
   {
+    id: "begur",
+    name: "Begur",
+    city: "Bengaluru",
+    pincode: "560068",
+    lat: 12.8983227,
+    lng: 77.6264786,
+  },
+  {
+    id: "vittasandra-road",
+    name: "Vittasandra Road",
+    city: "Bengaluru",
+    pincode: "560068",
+    lat: 12.8699226,
+    lng: 77.6272278,
+  },
+  {
     id: "kudlu",
     name: "Kudlu",
     city: "Bengaluru",
@@ -198,10 +214,11 @@ export function haversineKm(
 }
 
 export function deliveryFeePaise(distanceKm: number): number {
-  if (distanceKm <= 3) return 0;
-  if (distanceKm <= 6) return 3000;
-  if (distanceKm <= 10) return 4900;
-  return 7900;
+  if (!Number.isFinite(distanceKm) || distanceKm < 0) {
+    throw new RangeError("Delivery distance must be a non-negative number");
+  }
+  if (distanceKm <= 1) return 4800;
+  return 4800 + Math.ceil(distanceKm - 1) * 600;
 }
 
 /** Urban two-wheeler average plus a small buffer for signals. */

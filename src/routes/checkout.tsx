@@ -65,10 +65,17 @@ function CheckoutPage() {
   const total = subtotal + fee;
   const inRange = distance <= kitchen.delivery_radius_km + 0.4;
 
-  const osm = useMemo(() => {
-    const d = 0.025;
-    return `https://www.openstreetmap.org/export/embed.html?bbox=${area.lng - d}%2C${area.lat - d}%2C${area.lng + d}%2C${area.lat + d}&layer=mapnik&marker=${area.lat}%2C${area.lng}`;
-  }, [area]);
+  const googleMapUrl = useMemo(() => {
+    const query = [
+      deliveryAddress.address.trim(),
+      area.name,
+      area.city,
+      deliveryAddress.pincode,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    return `https://www.google.com/maps?q=${encodeURIComponent(query)}&output=embed`;
+  }, [deliveryAddress.address, deliveryAddress.pincode, area]);
 
   if (isPending) {
     return (
@@ -172,7 +179,16 @@ function CheckoutPage() {
               )}
             </Card>
             <Card className="overflow-hidden">
-              <iframe title="Delivery pin" src={osm} className="h-56 w-full border-0" />
+              <iframe
+                title={`Google Maps delivery preview for ${area.name}, ${deliveryAddress.pincode}`}
+                src={googleMapUrl}
+                loading="lazy"
+                className="h-56 w-full border-0"
+              />
+              <p className="px-4 py-3 text-xs text-muted">
+                Google Maps uses your street address, neighbourhood, and PIN to show this
+                preview.
+              </p>
             </Card>
             <Button
               type="submit"

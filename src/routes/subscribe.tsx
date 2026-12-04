@@ -196,6 +196,12 @@ function SubscribePage() {
                           <p className="mt-1 text-sm text-muted">
                             {formatInr(plan.per_meal_price_paise)} per meal
                           </p>
+                          {option.slug === "lunch-dinner" && (
+                            <p className="mt-1 text-sm text-muted">
+                              Lunch + dinner: {formatInr(plan.per_meal_price_paise)} × 2 ={" "}
+                              {formatInr(plan.per_meal_price_paise * 2)} per day
+                            </p>
+                          )}
                           <p className="mt-2 font-display text-2xl tabular-nums">
                             {formatInr(plan.price_paise)}
                             <span className="text-sm font-sans text-muted"> / month</span>
@@ -218,8 +224,7 @@ function SubscribePage() {
             })}
           </div>
           <p className="mt-5 text-sm text-muted">
-            Monthly price is calculated as 5 meals × 52 weeks ÷ 12 months, rounded to the nearest
-            paise.
+            Monthly price is based on meals per week × average meal price × 52 weeks ÷ 12 months.
           </p>
         </>
       ) : (
@@ -230,8 +235,8 @@ function SubscribePage() {
       <Card className="mt-5 p-5">
         <h2 className="font-display text-xl">Delivery, billed separately</h2>
         <p className="mt-2 text-sm text-muted">
-          Delivery is charged at actual cost (₹30–₹70), depending on distance and peak-hour
-          surcharges. Delivered by third-party couriers such as Porter, Dunzo, or Swiggy Genie.
+          Delivery is extra: ₹48 for the first kilometre, plus ₹6 for each additional kilometre
+          started, based on the selected delivery area.
         </p>
       </Card>
       {selectedPlan && (
