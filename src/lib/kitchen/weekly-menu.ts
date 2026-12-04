@@ -8,6 +8,14 @@ export const WEEKLY_MENU_DAYS = [
   "Sunday",
 ] as const;
 
+export function todayWeeklyMenuDayIndex(now = new Date()): number {
+  const weekday = new Intl.DateTimeFormat("en-US", {
+    weekday: "long",
+    timeZone: "Asia/Kolkata",
+  }).format(now);
+  return WEEKLY_MENU_DAYS.findIndex((day) => day === weekday);
+}
+
 export const WEEKLY_MENU_MEALS = ["lunch", "dinner"] as const;
 
 export const WEEKLY_MENU_CATEGORIES = [
@@ -130,6 +138,25 @@ export type WeeklyMenuEntry = {
   is_veg: boolean;
   dish_name: string;
 };
+
+export function selectWeeklyMenuItems(
+  entries: WeeklyMenuEntry[],
+  dayOfWeek: number,
+  mealSlot: WeeklyMenuMeal,
+  diet: WeeklyMenuDiet,
+): WeeklyMenuEntry[] {
+  return WEEKLY_MENU_CATEGORIES.flatMap(({ key: category }) => {
+    const entry = entries.find(
+      (candidate) =>
+        candidate.day_of_week === dayOfWeek &&
+        candidate.meal_slot === mealSlot &&
+        candidate.is_veg === (diet === "veg") &&
+        candidate.category === category &&
+        candidate.dish_name.trim().length > 0,
+    );
+    return entry ? [entry] : [];
+  });
+}
 
 export function createEmptyWeeklyMenu(): WeeklyMenuEntry[] {
   return [true, false].flatMap((is_veg) =>

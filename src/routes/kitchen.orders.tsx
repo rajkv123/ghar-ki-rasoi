@@ -124,7 +124,7 @@ function KitchenOrdersPage() {
                       </p>
                     )}
                     <p className="text-sm text-muted">
-                      {formatInr(payment.price_paise)} · UPI ref {payment.payment_ref}
+                      {formatInr(payment.price_paise)} · UTR {payment.payment_ref}
                     </p>
                     {payment.upi_provider && (
                       <p className="text-xs text-subtle">
@@ -270,7 +270,7 @@ function KitchenOrdersPage() {
                   ))}
                 </ul>
                 {order.payment_ref && (
-                  <p className="text-xs tabular-nums text-subtle">UPI ref {order.payment_ref}</p>
+                  <p className="text-xs tabular-nums text-subtle">UTR {order.payment_ref}</p>
                 )}
                 {order.upi_provider && (
                   <p className="text-xs text-subtle">

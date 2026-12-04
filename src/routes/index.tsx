@@ -6,11 +6,11 @@ import {
   MapPin,
   ShieldCheck,
   Star,
-  StarHalf,
   UtensilsCrossed,
 } from "lucide-react";
 import { toast } from "sonner";
 import { DishCard, SpecialStrip } from "@/components/dish-card";
+import { TodayPlate } from "@/components/today-plate";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -20,29 +20,17 @@ import {
   getKitchen,
   getPlans,
   getPublicOrderReviewFeed,
+  getWeeklyMenu,
 } from "@/lib/kitchen/server";
-import { formatInr, SITE_EMAIL, SITE_LOCATION, SITE_NAME } from "@/lib/kitchen/format";
-
-const GOOGLE_REVIEWS = [
-  {
-    name: "Rahul",
-    address: "Aratt Felcita, Begur Mylsandra Road",
-    quote: "Highly recommend this for anyone craving tasty and hygienic home-style food.",
-    rating: 5,
-  },
-  {
-    name: "Surbhi",
-    address: "Aratt Felcita, Begur Mylsandra Road",
-    quote: "Bold flavors, tender chicken - a true homemade classic done right!",
-    rating: 5,
-  },
-  {
-    name: "Vipul",
-    address: "Eternity Ecstasy, Begur Mylsandra Road",
-    quote: "The dal and rice, priced at a mere 75 rupees, offer outstanding value",
-    rating: 5,
-  },
-] as const;
+import {
+  formatInr,
+  SITE_EMAIL,
+  SITE_LOCATION,
+  SITE_NAME,
+  SITE_PHONE,
+  SITE_PHONE_TEL,
+} from "@/lib/kitchen/format";
+import { todayWeeklyMenuDayIndex } from "@/lib/kitchen/weekly-menu";
 
 function ReviewStars({ rating }: { rating: number }) {
   return (
@@ -64,24 +52,37 @@ function ReviewStars({ rating }: { rating: number }) {
 
 export const Route = createFileRoute("/")({
   loader: async () => {
-    const [kitchen, catalog, plans, publicOrderReviews] = await Promise.all([
+    const [kitchen, catalog, plans, publicOrderReviews, weeklyMenu] = await Promise.all([
       getKitchen(),
       getCatalog(),
       getPlans(),
       getPublicOrderReviewFeed(),
+      getWeeklyMenu(),
     ]);
-    return { kitchen, catalog, plans, publicOrderReviews };
+    return {
+      kitchen,
+      catalog,
+      plans,
+      publicOrderReviews,
+      weeklyMenu,
+      todayDayOfWeek: todayWeeklyMenuDayIndex(),
+    };
   },
   component: Home,
 });
 
 function Home() {
-  const { kitchen, catalog, plans, publicOrderReviews } = Route.useLoaderData();
+  const { kitchen, catalog, plans, publicOrderReviews, weeklyMenu, todayDayOfWeek } =
+    Route.useLoaderData();
   const specials = catalog.filter(
     (d) => d.is_weekly_special && A_LA_CARTE_STATES.has(d.state_origin),
   );
   const daily = catalog
-    .filter((d) => !d.is_weekly_special && DAILY_BOARD_STATES.has(d.state_origin))
+    .filter(
+      (d) =>
+        !d.is_weekly_special &&
+        DAILY_BOARD_STATES.has(d.state_origin),
+    )
     .slice(0, 4);
   const starter = plans[0];
 
@@ -122,6 +123,11 @@ function Home() {
               >
                 {SITE_EMAIL}
               </a>
+              <span className="mx-1 text-muted">·</span>
+              <span className="text-muted">Hello: </span>
+              <a href={SITE_PHONE_TEL} className="underline-offset-4 hover:underline">
+                {SITE_PHONE}
+              </a>
             </p>
             <div className="flex flex-wrap gap-3 pt-2 text-sm">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-bg/80 px-3 py-1.5">
@@ -150,94 +156,48 @@ function Home() {
         <SpecialStrip items={specials} />
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-4 sm:px-6">
+      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
         <div className="flex items-end justify-between gap-4">
           <div>
             <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted">
               Daily board
             </p>
-            <h2 className="mt-1 font-display text-3xl">Cooked today in our home</h2>
+            <h2 className="mt-1 font-display text-3xl">Cooked today in our kitchen</h2>
           </div>
           <Link to="/menu" className="text-sm font-medium underline-offset-4 hover:underline">
             Full menu
           </Link>
         </div>
-        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {daily.map((item) => (
-            <DishCard key={item.id} item={item} onAdded={(d) => toast(`Added ${d.name}`)} />
-          ))}
-        </div>
+        <TodayPlate
+          dayOfWeek={todayDayOfWeek}
+          entries={weeklyMenu.entries}
+          availability={weeklyMenu.availability}
+        />
+        {daily.length > 0 && (
+          <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {daily.map((item) => (
+              <DishCard key={item.id} item={item} onAdded={(d) => toast(`Added ${d.name}`)} />
+            ))}
+          </div>
+        )}
       </section>
 
-      <section className="mx-auto grid max-w-6xl gap-4 px-4 py-14 sm:grid-cols-3 sm:px-6">
-        {[
-          {
-            icon: UtensilsCrossed,
-            title: "Daily menu",
-            body: "The owner posts today's thali and sides each morning, with a photo and a calorie card.",
-          },
-          {
-            icon: Leaf,
-            title: "Honest calories",
-            body: "Every plate sums protein, carbs and fat. Your bag shows the share of a 2,000 kcal day.",
-          },
-          {
-            icon: Bike,
-            title: "Home to door",
-            body: "ETA from our Begur kitchen, then a live trail as the rider leaves the hearth.",
-          },
-        ].map((f) => (
-          <Card key={f.title} className="p-5">
-            <f.icon className="size-5 text-primary" />
-            <h3 className="mt-3 font-display text-xl">{f.title}</h3>
-            <p className="mt-2 text-sm text-muted">{f.body}</p>
-          </Card>
-        ))}
-      </section>
-
-      <section
-        aria-labelledby="google-reviews-title"
-        className="mx-auto max-w-6xl px-4 py-8 sm:px-6"
-      >
-        <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
-          <Card className="p-6 sm:p-8">
+      {publicOrderReviews.reviews.length > 0 && (
+        <section
+          aria-labelledby="customer-reviews-title"
+          className="mx-auto max-w-6xl px-4 py-12 sm:px-6"
+        >
+          <div>
             <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted">
-              Google review summary
+              Customer feedback
             </p>
-            <h2 id="google-reviews-title" className="mt-2 font-display text-3xl">
-              Good food, good people
+            <h2 id="customer-reviews-title" className="mt-2 font-display text-3xl">
+              What our customers say
             </h2>
-            <div className="mt-5 flex items-center gap-3">
-              <span className="font-display text-4xl font-medium tabular-nums">4.6</span>
-              <div>
-                <div
-                  aria-label="Google rating: 4.6 out of 5"
-                  className="flex items-center gap-0.5 text-primary"
-                >
-                  {Array.from({ length: 4 }, (_, index) => (
-                    <Star key={index} aria-hidden="true" className="size-4 fill-current" />
-                  ))}
-                  <StarHalf aria-hidden="true" className="size-4 fill-current" />
-                </div>
-                <p className="text-sm text-muted">Google rating</p>
-              </div>
-            </div>
-            <p className="mt-4 text-sm font-medium">
-              {GOOGLE_REVIEWS.length + publicOrderReviews.count} public reviews
-            </p>
-            <p className="mt-1 text-xs text-muted">
-              Includes {GOOGLE_REVIEWS.length} featured Google quotes and{" "}
-              {publicOrderReviews.count} owner-approved customer reviews.
-            </p>
-            <p className="mt-5 text-sm leading-relaxed text-muted">
-              Guests praise flavorful, hygienic home-style meals, including North Indian dishes and
-              no-onion-or-garlic options. They also appreciate generous portions, fair prices,
-              consistent quality, timely delivery, and responsive staff who accommodate requests.
-            </p>
-          </Card>
+          </div>
           <div
-            aria-label="Customer reviews"
-            className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3"
+            aria-label="Owner-published customer reviews"
+            className="mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3"
             role="list"
             tabIndex={0}
           >
@@ -266,38 +226,38 @@ function Home() {
                 </div>
               </Card>
             ))}
-            {GOOGLE_REVIEWS.map((review) => (
-              <Card
-                key={review.name}
-                className="flex w-[min(86vw,22rem)] shrink-0 snap-start flex-col justify-between gap-5 p-5"
-                role="listitem"
-              >
-                <div className="space-y-3">
-                  <blockquote className="font-display text-lg leading-snug">
-                    “{review.quote}”
-                  </blockquote>
-                  <ReviewStars rating={review.rating} />
-                </div>
-                <div className="space-y-2">
-                  <p className="text-sm font-medium text-muted">{review.name}</p>
-                  <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(review.address)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center gap-1.5 text-xs text-muted hover:text-fg"
-                  >
-                    <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
-                    {review.address}
-                  </a>
-                </div>
-              </Card>
-            ))}
           </div>
-        </div>
+        </section>
+      )}
+
+      <section className="mx-auto grid max-w-6xl gap-4 px-4 py-12 sm:grid-cols-3 sm:px-6">
+        {[
+          {
+            icon: UtensilsCrossed,
+            title: "Daily menu",
+            body: "The owner posts today's thali and sides each morning, with a photo and a calorie card.",
+          },
+          {
+            icon: Leaf,
+            title: "Honest calories",
+            body: "Every plate sums protein, carbs and fat. Your bag shows the share of a 2,000 kcal day.",
+          },
+          {
+            icon: Bike,
+            title: "Home to door",
+            body: "ETA from our Begur kitchen, then a live trail as the rider leaves the hearth.",
+          },
+        ].map((f) => (
+          <Card key={f.title} className="p-5">
+            <f.icon className="size-5 text-primary" />
+            <h3 className="mt-3 font-display text-xl">{f.title}</h3>
+            <p className="mt-2 text-sm text-muted">{f.body}</p>
+          </Card>
+        ))}
       </section>
 
       {starter && (
-        <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+        <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
           <Card className="flex flex-col justify-between gap-6 p-6 sm:flex-row sm:items-center sm:p-8">
             <div>
               <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted">

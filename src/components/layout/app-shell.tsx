@@ -5,7 +5,13 @@ import { ThemeSwitcher } from "@/components/theme-switcher";
 import { SignedIn, UserButton } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { cartCount, useCart } from "@/lib/cart";
-import { SITE_EMAIL, SITE_LOCATION, SITE_NAME } from "@/lib/kitchen/format";
+import {
+  SITE_EMAIL,
+  SITE_LOCATION,
+  SITE_NAME,
+  SITE_PHONE,
+  SITE_PHONE_TEL,
+} from "@/lib/kitchen/format";
 import { getKitchenRole } from "@/lib/kitchen/server";
 import { cn } from "@/lib/utils";
 import { useEffect, useState, type ReactNode } from "react";
@@ -158,6 +164,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               className="mt-1 inline-block text-sm text-muted underline-offset-4 hover:text-fg hover:underline"
             >
               Email: {SITE_EMAIL}
+            </a>
+            <a
+              href={SITE_PHONE_TEL}
+              className="mt-1 block text-sm text-muted underline-offset-4 hover:text-fg hover:underline"
+            >
+              Hello: {SITE_PHONE}
             </a>
             <Link
               to="/contact"

@@ -5,6 +5,8 @@ import {
   createEmptyWeeklyMenu,
   defaultWeeklyMenuDiet,
   normalizeWeeklyMenu,
+  selectWeeklyMenuItems,
+  todayWeeklyMenuDayIndex,
   weeklyMenuDishOptions,
 } from "./weekly-menu.ts";
 
@@ -27,6 +29,26 @@ test("creates an editable slot for every day, meal, and menu category", () => {
   assert.equal(entries.length, 140);
   assert.equal(keys.size, 140);
   assert.ok(entries.every((entry) => entry.dish_name === ""));
+});
+
+test("uses the Bengaluru weekday even when UTC is still on the previous day", () => {
+  assert.equal(todayWeeklyMenuDayIndex(new Date("2026-12-04T18:45:00.000Z")), 5);
+});
+
+test("selects only the saved dishes for today's meal and diet in menu order", () => {
+  const entries = [
+    { day_of_week: 4, meal_slot: "lunch", category: "rice", is_veg: true, dish_name: "Jeera Rice" },
+    { day_of_week: 4, meal_slot: "dinner", category: "bread", is_veg: true, dish_name: "Paratha" },
+    { day_of_week: 4, meal_slot: "lunch", category: "bread", is_veg: true, dish_name: "Roti" },
+    { day_of_week: 4, meal_slot: "lunch", category: "curry", is_veg: false, dish_name: "Egg Curry" },
+    { day_of_week: 5, meal_slot: "lunch", category: "curry", is_veg: true, dish_name: "Aloo Gobi" },
+    { day_of_week: 4, meal_slot: "lunch", category: "dal", is_veg: true, dish_name: "  " },
+  ] as const;
+
+  assert.deepEqual(
+    selectWeeklyMenuItems([...entries], 4, "lunch", "veg").map((entry) => entry.dish_name),
+    ["Roti", "Jeera Rice"],
+  );
 });
 
 test("fills missing weekly menu slots when normalizing persisted entries", () => {

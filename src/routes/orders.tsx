@@ -122,7 +122,7 @@ function OrdersPage() {
               </div>
               {order.payment_ref && (
                 <p className="border-t border-border pt-4 text-sm">
-                  <span className="text-muted">UPI ref </span>
+                  <span className="text-muted">UTR / UPI reference </span>
                   <span className="font-medium tabular-nums">{order.payment_ref}</span>
                 </p>
               )}

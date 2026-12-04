@@ -3,10 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Smartphone } from "lucide-react";
 import { toast } from "sonner";
-import {
-  DeliveryAddressFields,
-  type DeliveryAddressDraft,
-} from "@/components/delivery-address-fields";
+import { DeliveryAddressFields } from "@/components/delivery-address-fields";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -17,6 +14,10 @@ import { WeeklyMenuPreview } from "@/components/weekly-menu-preview";
 import { RedirectToSignIn } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { formatInr, SITE_NAME } from "@/lib/kitchen/format";
+import {
+  createEmptyDeliveryAddressDraft,
+  deliveryAddressFromProfile,
+} from "@/lib/kitchen/delivery-address";
 import { DELIVERY_AREAS, findArea } from "@/lib/kitchen/geo";
 import {
   createPendingSubscription,
@@ -61,13 +62,7 @@ function SubscribePage() {
   const [busy, setBusy] = useState<number | null>(null);
   const [needAuth, setNeedAuth] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
-  const [deliveryAddress, setDeliveryAddress] = useState<DeliveryAddressDraft>({
-    name: "",
-    phone: "",
-    address: "",
-    pincode: DELIVERY_AREAS[0].pincode,
-    areaId: DELIVERY_AREAS[0].id,
-  });
+  const [deliveryAddress, setDeliveryAddress] = useState(createEmptyDeliveryAddressDraft);
   const availableDiets = availableWeeklyMenuDiets(weeklyMenu.availability);
   const [diet, setDiet] = useState<"veg" | "non-veg">(() =>
     defaultWeeklyMenuDiet(weeklyMenu.availability),
@@ -121,17 +116,9 @@ function SubscribePage() {
 
   useEffect(() => {
     if (profileQ.isPending) return;
-    const profile = profileQ.data;
-    const savedArea =
-      DELIVERY_AREAS.find((area) => area.name === profile?.area) ??
-      DELIVERY_AREAS.find((area) => area.pincode === profile?.pincode);
-    setDeliveryAddress((previous) => ({
-      name: profile?.display_name || user?.displayName || previous.name,
-      phone: profile?.phone ?? previous.phone,
-      address: profile?.address_line ?? previous.address,
-      pincode: profile?.pincode ?? savedArea?.pincode ?? previous.pincode,
-      areaId: savedArea?.id ?? previous.areaId,
-    }));
+    setDeliveryAddress((previous) =>
+      deliveryAddressFromProfile(profileQ.data, user?.displayName, previous),
+    );
   }, [profileQ.data, profileQ.isPending, user?.displayName]);
 
   if (needAuth) return <RedirectToSignIn />;

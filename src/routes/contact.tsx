@@ -1,8 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Mail, MessageCircle } from "lucide-react";
+import { Mail, MessageCircle, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { normalizeWhatsappPhone, SITE_EMAIL, SITE_LOCATION, SITE_NAME } from "@/lib/kitchen/format";
+import {
+  normalizeWhatsappPhone,
+  SITE_EMAIL,
+  SITE_LOCATION,
+  SITE_NAME,
+  SITE_PHONE,
+  SITE_PHONE_TEL,
+} from "@/lib/kitchen/format";
 import { getKitchen } from "@/lib/kitchen/server";
 
 export const Route = createFileRoute("/contact")({
@@ -47,9 +54,15 @@ function ContactPage() {
               </Button>
             ) : (
               <p className="text-sm text-muted" role="status">
-                WhatsApp contact is unavailable right now. Please email us instead.
+                WhatsApp contact is unavailable right now. Please call or email us instead.
               </p>
             )}
+            <Button asChild variant="outline" className="w-full">
+              <a href={SITE_PHONE_TEL}>
+                <Phone className="size-4" aria-hidden="true" />
+                Hello: {SITE_PHONE}
+              </a>
+            </Button>
             <Button asChild variant="outline" className="w-full">
               <a href={`mailto:${SITE_EMAIL}?subject=${encodeURIComponent("Hello Gharaunda Rasoi")}`}>
                 <Mail className="size-4" aria-hidden="true" />
@@ -62,8 +75,8 @@ function ContactPage() {
         <Card className="space-y-2 p-6">
           <h2 className="font-display text-xl">How to reach us</h2>
           <p className="text-sm text-muted">
-            Send a WhatsApp message or email, and include your order number if your question is
-            about an existing order.
+            Call, message or email us, and include your order number if your question is about an
+            existing order.
           </p>
         </Card>
       </div>

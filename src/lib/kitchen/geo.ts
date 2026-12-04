@@ -7,6 +7,11 @@ export type DeliveryArea = {
   lng: number;
 };
 
+export const DELIVERY_ORIGIN = {
+  lat: 12.864861,
+  lng: 77.623832,
+} as const;
+
 /** Neighbourhoods available for delivery from the Begur home kitchen. */
 export const DELIVERY_AREAS: DeliveryArea[] = [
   {
@@ -220,6 +225,10 @@ export function interpolate(
 
 export function findArea(id: string): DeliveryArea | undefined {
   return DELIVERY_AREAS.find((a) => a.id === id);
+}
+
+export function findDeliveryArea(name: string, pincode: string): DeliveryArea | undefined {
+  return DELIVERY_AREAS.find((area) => area.name === name && area.pincode === pincode);
 }
 
 export function nearestArea(lat: number, lng: number): DeliveryArea {

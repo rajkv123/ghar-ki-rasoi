@@ -2,7 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { getSql } from "@/lib/db";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { SEED_DISHES } from "@/lib/kitchen/catalog";
-import { deliveryFeePaise, haversineKm, rideMinutes } from "@/lib/kitchen/geo";
+import {
+  DELIVERY_ORIGIN,
+  deliveryFeePaise,
+  findDeliveryArea,
+  haversineKm,
+  rideMinutes,
+} from "@/lib/kitchen/geo";
 import { isoFromUnknown, SITE_LOCATION, todayIsoDate } from "@/lib/kitchen/format";
 import { sumMacros } from "@/lib/kitchen/calories";
 import { UPI_APPS } from "@/lib/kitchen/upi";
@@ -789,8 +795,6 @@ type PlaceOrderInput = {
   delivery_address: string;
   delivery_pincode: string;
   delivery_area: string;
-  delivery_lat: number;
-  delivery_lng: number;
   payment_method: string;
   notes?: string;
 };
@@ -810,14 +814,21 @@ export const placeOrder = createServerFn({ method: "POST" })
     if (!/^\d{6}$/.test(data.delivery_pincode.trim())) {
       throw new Error("Enter a valid 6-digit delivery PIN code");
     }
+    const deliveryArea = findDeliveryArea(
+      data.delivery_area.trim(),
+      data.delivery_pincode.trim(),
+    );
+    if (!deliveryArea) {
+      throw new Error("Choose a delivery neighbourhood that matches the selected PIN code");
+    }
     const kitchen = await loadKitchen();
     const distance = haversineKm(
-      { lat: kitchen.lat, lng: kitchen.lng },
-      { lat: data.delivery_lat, lng: data.delivery_lng },
+      DELIVERY_ORIGIN,
+      { lat: deliveryArea.lat, lng: deliveryArea.lng },
     );
     if (distance > kitchen.delivery_radius_km + 0.4) {
       throw new Error(
-        `We ride ${kitchen.delivery_radius_km} km from the ${SITE_LOCATION} home kitchen. This pin is ${distance.toFixed(1)} km.`,
+        `We ride ${kitchen.delivery_radius_km} km from the ${SITE_LOCATION} home kitchen. This neighbourhood is ${distance.toFixed(1)} km away.`,
       );
     }
     const sql = await getSql();
@@ -876,10 +887,10 @@ export const placeOrder = createServerFn({ method: "POST" })
         data.delivery_name.trim(),
         data.delivery_phone.trim(),
         data.delivery_address.trim(),
-        data.delivery_pincode.trim(),
-        data.delivery_area.trim(),
-        data.delivery_lat,
-        data.delivery_lng,
+        deliveryArea.pincode,
+        deliveryArea.name,
+        deliveryArea.lat,
+        deliveryArea.lng,
         Math.round(distance * 10) / 10,
         eta,
         data.payment_method,

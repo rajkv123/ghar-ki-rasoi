@@ -1,6 +1,8 @@
 export const SITE_NAME = "Gharaunda Rasoi";
 export const SITE_LOCATION = "Begur, Bengaluru";
 export const SITE_EMAIL = "gharaundarasoi@gmail.com";
+export const SITE_PHONE = "+91 91086 34122";
+export const SITE_PHONE_TEL = "tel:+919108634122";
 
 export function formatInr(paise: number): string {
   const rupees = paise / 100;
