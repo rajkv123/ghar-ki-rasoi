@@ -94,7 +94,7 @@ function Home() {
         </div>
         <div className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
           <div className="stagger-in max-w-xl space-y-5">
-            <p className="text-sm font-semibold tracking-wide">{SITE_NAME}</p>
+            <p className="text-base font-semibold tracking-wide sm:text-lg">{SITE_NAME}</p>
             <Badge tone="accent">Home kitchen · {SITE_LOCATION}</Badge>
             <h1 className="font-display text-4xl font-medium sm:text-6xl">
               State feasts, cooked at home, delivered warm.

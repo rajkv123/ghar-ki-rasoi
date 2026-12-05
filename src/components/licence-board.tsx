@@ -31,7 +31,7 @@ export function LicenceBoard({ kitchen, framed }: { kitchen: KitchenPublic; fram
         <div className="sm:col-span-2">
           <dt className="text-xs uppercase tracking-[0.14em] text-subtle">Premises</dt>
           <dd className="mt-1 text-fg">
-            {kitchen.address_line}, {kitchen.city} {kitchen.pincode}
+            {[kitchen.address_line, kitchen.city, kitchen.pincode].filter(Boolean).join(", ")}
           </dd>
         </div>
       </dl>

@@ -193,6 +193,11 @@ function SubscribePage() {
                       plan ? (
                         <div key={plan.id} className="rounded-lg border border-border bg-bg/50 p-4">
                           <p className="text-sm font-medium">{size}</p>
+                          {size === "Mini Meal" && (
+                            <p className="mt-1 text-sm text-muted">
+                              Either bread (chapati/paratha) or a rice item will be served.
+                            </p>
+                          )}
                           <p className="mt-1 text-sm text-muted">
                             {formatInr(plan.per_meal_price_paise)} per meal
                           </p>
