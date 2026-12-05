@@ -63,10 +63,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                 key={item.to}
                 to={item.to}
                 className={cn(
-                  "rounded-md px-3 py-2 text-sm transition-colors duration-150",
-                  pathname === item.to || pathname.startsWith(`${item.to}/`)
-                    ? "bg-fg/8 font-medium"
-                    : "text-muted hover:bg-fg/5 hover:text-fg",
+                  "rounded-md bg-fg/8 px-3 py-2 text-sm text-fg transition-colors duration-150 hover:bg-fg/14",
+                  item.to === "/subscribe"
+                    ? "bg-amber-400 font-bold text-amber-950 hover:bg-amber-300"
+                    : pathname === item.to || pathname.startsWith(`${item.to}/`)
+                      ? "bg-fg/16 font-semibold"
+                      : "font-medium",
                 )}
               >
                 {item.label}
@@ -135,14 +137,18 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
         </div>
-        <nav className="no-scrollbar flex gap-0 overflow-x-auto border-t border-border px-3 py-1 md:hidden">
+        <nav className="no-scrollbar flex gap-1 overflow-x-auto border-t border-border px-3 py-1 md:hidden">
           {NAV.map((item) => (
             <Link
               key={item.to}
               to={item.to}
               className={cn(
-                "shrink-0 rounded-full px-1 py-2 text-xs",
-                pathname === item.to ? "bg-fg/8 font-medium" : "text-muted",
+                "inline-flex min-h-10 shrink-0 items-center rounded-full bg-fg/8 px-3 py-2 text-xs text-fg transition-colors hover:bg-fg/14",
+                item.to === "/subscribe"
+                  ? "bg-amber-400 font-bold text-amber-950 hover:bg-amber-300"
+                  : pathname === item.to || pathname.startsWith(`${item.to}/`)
+                    ? "bg-fg/16 font-semibold"
+                    : "font-medium",
               )}
             >
               {item.label}

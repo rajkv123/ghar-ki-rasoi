@@ -2,6 +2,9 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { CookingPot, Salad, Soup, Wheat, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useCart } from "@/lib/cart";
+import { formatInr } from "@/lib/kitchen/format";
+import type { MenuItem, Plan } from "@/lib/kitchen/types";
 import {
   availableWeeklyMenuDiets,
   defaultWeeklyMenuDiet,
@@ -9,11 +12,15 @@ import {
   WEEKLY_MENU_CATEGORIES,
   WEEKLY_MENU_DAYS,
   WEEKLY_MENU_MEALS,
+  TRIAL_PLATE_ESTIMATED_MACROS,
+  TRIAL_PLATE_CART_ITEM_ID,
+  trialPlatePricePaise,
   type WeeklyMenuAvailability,
   type WeeklyMenuDiet,
   type WeeklyMenuEntry,
   type WeeklyMenuMeal,
   type WeeklyMenuCategory,
+  type TrialPlateSelection,
 } from "@/lib/kitchen/weekly-menu";
 
 const CATEGORY_ICONS: Record<WeeklyMenuCategory, LucideIcon> = {
@@ -28,11 +35,17 @@ export function TodayPlate({
   dayOfWeek,
   entries,
   availability,
+  plans,
+  onTrialAdded,
 }: {
   dayOfWeek: number;
   entries: WeeklyMenuEntry[];
   availability: WeeklyMenuAvailability;
+  plans: Plan[];
+  onTrialAdded?: () => void;
 }) {
+  const addToCart = useCart((state) => state.add);
+  const cartLines = useCart((state) => state.lines);
   const availableDiets = availableWeeklyMenuDiets(availability);
   const [diet, setDiet] = useState<WeeklyMenuDiet>(() => defaultWeeklyMenuDiet(availability));
   const [meal, setMeal] = useState<WeeklyMenuMeal>("lunch");
@@ -51,9 +64,48 @@ export function TodayPlate({
   const activeMeal = availableMeals.includes(meal) ? meal : (availableMeals[0] ?? "lunch");
   const menuItems = selectWeeklyMenuItems(entries, dayOfWeek, activeMeal, activeDiet);
   const mainItem = menuItems.find((item) => item.category === "curry") ?? menuItems[0];
-  const plateItems = mainItem
-    ? [mainItem, ...menuItems.filter((item) => item !== mainItem)]
-    : [];
+  const plateItems = mainItem ? [mainItem, ...menuItems.filter((item) => item !== mainItem)] : [];
+  const fullMealPlan = plans.find((plan) => plan.slug === `${activeDiet}-solo-${activeMeal}-full`);
+  const subscriptionPrice =
+    fullMealPlan &&
+    Number.isSafeInteger(fullMealPlan.per_meal_price_paise) &&
+    fullMealPlan.per_meal_price_paise > 0
+      ? fullMealPlan.per_meal_price_paise
+      : undefined;
+  const trialPrice =
+    subscriptionPrice === undefined ? undefined : trialPlatePricePaise(subscriptionPrice);
+  const trialAlreadyInCart = cartLines.some((line) => line.item.id === TRIAL_PLATE_CART_ITEM_ID);
+
+  function addTrialPlate() {
+    if (!fullMealPlan || trialPrice === undefined || plateItems.length === 0) return;
+    const selection: TrialPlateSelection = {
+      dayOfWeek,
+      mealSlot: activeMeal,
+      diet: activeDiet,
+    };
+    const item: MenuItem = {
+      id: TRIAL_PLATE_CART_ITEM_ID,
+      name: `Trial Full Meal — ${activeDiet === "veg" ? "Vegetarian" : "Non-vegetarian"} ${activeMeal}`,
+      description: plateItems.map((plateItem) => plateItem.dish_name).join(", "),
+      state_origin: "Gharaunda Rasoi",
+      flavor: "Home-style",
+      category: "trial_plate",
+      meal_slot: activeMeal,
+      price_paise: trialPrice,
+      calories: fullMealPlan.calories_per_day,
+      ...TRIAL_PLATE_ESTIMATED_MACROS,
+      is_veg: activeDiet === "veg",
+      spice_level: 0,
+      image_url: "/dishes/home-thali.jpg",
+      is_available: true,
+      available_date: null,
+      is_weekly_special: false,
+      is_alacarte: false,
+      sort_order: 0,
+    };
+    addToCart(item, 1, selection);
+    onTrialAdded?.();
+  }
 
   if (plateItems.length === 0) {
     return (
@@ -129,7 +181,7 @@ export function TodayPlate({
             {dayName} · {activeMeal} · {activeDiet === "veg" ? "Vegetarian" : "Non-vegetarian"}
           </p>
           <h3 id="today-plate-heading" className="mt-2 font-display text-3xl sm:text-4xl">
-            Today’s {activeMeal} plate
+            Today’s Trial {activeMeal} plate (Full Meal)
           </h3>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
             A comforting home-style spread, straight from the kitchen’s saved weekly menu.
@@ -177,7 +229,38 @@ export function TodayPlate({
             </div>
           )}
 
+          <div className="mt-5 space-y-1 text-sm">
+            {trialPrice !== undefined && subscriptionPrice !== undefined ? (
+              <>
+                <p className="font-medium tabular-nums">Trial price: {formatInr(trialPrice)}</p>
+                <p className="text-muted tabular-nums">
+                  Subscription price: {formatInr(subscriptionPrice)} per full meal
+                </p>
+              </>
+            ) : (
+              <p className="text-muted">Pricing for this full meal is unavailable.</p>
+            )}
+            <p className="text-xs text-subtle">
+              One trial order per mobile number and delivery address.
+            </p>
+            <p className="text-xs text-subtle">
+              Nutrition macros are estimates for a typical full meal.
+            </p>
+          </div>
+
           <div className="mt-6 flex flex-wrap items-center gap-3">
+            <Button
+              size="lg"
+              disabled={
+                !fullMealPlan ||
+                trialPrice === undefined ||
+                plateItems.length === 0 ||
+                trialAlreadyInCart
+              }
+              onClick={addTrialPlate}
+            >
+              {trialAlreadyInCart ? "Trial plate in bag" : "Add trial plate to bag"}
+            </Button>
             <Button asChild size="lg">
               <Link to="/subscribe">Explore meal plans</Link>
             </Button>

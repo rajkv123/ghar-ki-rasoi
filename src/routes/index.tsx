@@ -4,6 +4,7 @@ import {
   Bike,
   Leaf,
   MapPin,
+  MessageCircle,
   ShieldCheck,
   Star,
   UtensilsCrossed,
@@ -29,6 +30,7 @@ import {
   SITE_NAME,
   SITE_PHONE,
   SITE_PHONE_TEL,
+  whatsappMessageUrl,
 } from "@/lib/kitchen/format";
 import { todayWeeklyMenuDayIndex } from "@/lib/kitchen/weekly-menu";
 
@@ -78,13 +80,10 @@ function Home() {
     (d) => d.is_weekly_special && A_LA_CARTE_STATES.has(d.state_origin),
   );
   const daily = catalog
-    .filter(
-      (d) =>
-        !d.is_weekly_special &&
-        DAILY_BOARD_STATES.has(d.state_origin),
-    )
+    .filter((d) => !d.is_weekly_special && DAILY_BOARD_STATES.has(d.state_origin))
     .slice(0, 4);
   const starter = plans[0];
+  const whatsappUrl = whatsappMessageUrl(`Hi ${SITE_NAME}, I have a question about your meals.`);
 
   return (
     <div>
@@ -111,16 +110,17 @@ function Home() {
                   <ArrowRight className="size-4" />
                 </Link>
               </Button>
-              <Button variant="outline" asChild>
+              <Button
+                variant="default"
+                className="bg-amber-400 font-bold text-amber-950 hover:bg-amber-300"
+                asChild
+              >
                 <Link to="/subscribe">Subscribe</Link>
               </Button>
             </div>
             <p className="text-sm">
               <span className="text-muted">Email: </span>
-              <a
-                href={`mailto:${SITE_EMAIL}`}
-                className="underline-offset-4 hover:underline"
-              >
+              <a href={`mailto:${SITE_EMAIL}`} className="underline-offset-4 hover:underline">
                 {SITE_EMAIL}
               </a>
               <span className="mx-1 text-muted">·</span>
@@ -128,6 +128,21 @@ function Home() {
               <a href={SITE_PHONE_TEL} className="underline-offset-4 hover:underline">
                 {SITE_PHONE}
               </a>
+              <span className="mx-1 text-muted">·</span>
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Contact Gharaunda Rasoi on WhatsApp"
+                title="Contact us on WhatsApp"
+                className="inline-flex size-8 items-center justify-center rounded-full text-emerald-700 hover:bg-emerald-500/10"
+              >
+                <MessageCircle className="size-4" aria-hidden="true" />
+              </a>
+              <span className="mx-1 text-muted">·</span>
+              <Link to="/contact" className="underline-offset-4 hover:underline">
+                Contact Us
+              </Link>
             </p>
             <div className="flex flex-wrap gap-3 pt-2 text-sm">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-bg/80 px-3 py-1.5">
@@ -172,6 +187,8 @@ function Home() {
           dayOfWeek={todayDayOfWeek}
           entries={weeklyMenu.entries}
           availability={weeklyMenu.availability}
+          plans={plans}
+          onTrialAdded={() => toast("Trial plate added to your bag")}
         />
         {daily.length > 0 && (
           <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">

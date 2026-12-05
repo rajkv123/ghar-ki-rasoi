@@ -24,6 +24,7 @@ import {
 import { formatInr, formatKm } from "@/lib/kitchen/format";
 import { getKitchen, getMyProfile, placeOrder, saveMyProfile } from "@/lib/kitchen/server";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TRIAL_PLATE_CART_ITEM_ID } from "@/lib/kitchen/weekly-menu";
 
 export const Route = createFileRoute("/checkout")({
   loader: async () => ({ kitchen: await getKitchen() }),
@@ -54,24 +55,17 @@ function CheckoutPage() {
     );
   }, [profileQ.data, profileQ.isPending, user?.displayName]);
 
-  const distance = haversineKm(
-    DELIVERY_ORIGIN,
-    { lat: area.lat, lng: area.lng },
-  );
+  const distance = haversineKm(DELIVERY_ORIGIN, { lat: area.lat, lng: area.lng });
   const fee = deliveryFeePaise(distance);
   const eta = kitchen.avg_prep_minutes + rideMinutes(distance);
   const macros = cartMacros(lines);
   const subtotal = cartSubtotal(lines);
+  const hasTrialPlate = lines.some((line) => line.item.id === TRIAL_PLATE_CART_ITEM_ID);
   const total = subtotal + fee;
   const inRange = distance <= kitchen.delivery_radius_km + 0.4;
 
   const googleMapUrl = useMemo(() => {
-    const query = [
-      deliveryAddress.address.trim(),
-      area.name,
-      area.city,
-      deliveryAddress.pincode,
-    ]
+    const query = [deliveryAddress.address.trim(), area.name, area.city, deliveryAddress.pincode]
       .filter(Boolean)
       .join(", ");
     return `https://www.google.com/maps?q=${encodeURIComponent(query)}&output=embed`;
@@ -130,6 +124,7 @@ function CheckoutPage() {
                     lines: lines.map((l) => ({
                       menuItemId: l.item.id,
                       qty: l.qty,
+                      trial: l.trial,
                     })),
                     delivery_name: deliveryAddress.name,
                     delivery_phone: deliveryAddress.phone,
@@ -186,8 +181,7 @@ function CheckoutPage() {
                 className="h-56 w-full border-0"
               />
               <p className="px-4 py-3 text-xs text-muted">
-                Google Maps uses your street address, neighbourhood, and PIN to show this
-                preview.
+                Google Maps uses your street address, neighbourhood, and PIN to show this preview.
               </p>
             </Card>
             <Button
@@ -203,7 +197,10 @@ function CheckoutPage() {
       <aside>
         <Card className="sticky top-24 space-y-4 p-5">
           <h2 className="font-display text-xl">Ride & calories</h2>
-          <CalorieMeter macros={macros} />
+          <CalorieMeter
+            macros={macros}
+            note={hasTrialPlate ? "Trial plate macro values are estimates." : undefined}
+          />
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between">
               <dt className="text-muted">Distance</dt>

@@ -4,18 +4,58 @@ import {
   availableWeeklyMenuDiets,
   createEmptyWeeklyMenu,
   defaultWeeklyMenuDiet,
+  isSubscriptionMenuDayAvailable,
   normalizeWeeklyMenu,
   selectWeeklyMenuItems,
   todayWeeklyMenuDayIndex,
+  trialPlatePricePaise,
+  TRIAL_PLATE_ESTIMATED_MACROS,
   weeklyMenuDishOptions,
 } from "./weekly-menu.ts";
 
 test("reports only menu types enabled by the kitchen", () => {
-  assert.deepEqual(availableWeeklyMenuDiets({ veg: true, nonVeg: false }), ["veg"]);
-  assert.deepEqual(availableWeeklyMenuDiets({ veg: false, nonVeg: true }), ["non-veg"]);
-  assert.deepEqual(availableWeeklyMenuDiets({ veg: false, nonVeg: false }), []);
-  assert.equal(defaultWeeklyMenuDiet({ veg: true, nonVeg: true }), "veg");
-  assert.equal(defaultWeeklyMenuDiet({ veg: false, nonVeg: true }), "non-veg");
+  assert.deepEqual(
+    availableWeeklyMenuDiets({ veg: true, nonVeg: false, saturday: true, sunday: true }),
+    ["veg"],
+  );
+  assert.deepEqual(
+    availableWeeklyMenuDiets({ veg: false, nonVeg: true, saturday: true, sunday: true }),
+    ["non-veg"],
+  );
+  assert.deepEqual(
+    availableWeeklyMenuDiets({ veg: false, nonVeg: false, saturday: true, sunday: true }),
+    [],
+  );
+  assert.equal(
+    defaultWeeklyMenuDiet({ veg: true, nonVeg: true, saturday: true, sunday: true }),
+    "veg",
+  );
+  assert.equal(
+    defaultWeeklyMenuDiet({ veg: false, nonVeg: true, saturday: true, sunday: true }),
+    "non-veg",
+  );
+});
+
+test("respects the kitchen's Saturday and Sunday subscription menu settings", () => {
+  const weekdaysOnly = { veg: true, nonVeg: true, saturday: false, sunday: false };
+
+  assert.equal(isSubscriptionMenuDayAvailable(4, weekdaysOnly), true);
+  assert.equal(isSubscriptionMenuDayAvailable(5, weekdaysOnly), false);
+  assert.equal(isSubscriptionMenuDayAvailable(6, weekdaysOnly), false);
+  assert.equal(isSubscriptionMenuDayAvailable(7, weekdaysOnly), false);
+});
+
+test("sets the one-time trial plate price five rupees above the subscription rate", () => {
+  assert.equal(trialPlatePricePaise(16000), 16500);
+  assert.equal(trialPlatePricePaise(15000), 15500);
+});
+
+test("provides the selected typical trial meal macro estimates", () => {
+  assert.deepEqual(TRIAL_PLATE_ESTIMATED_MACROS, {
+    protein_g: 42.5,
+    carbs_g: 185,
+    fat_g: 55,
+  });
 });
 
 test("creates an editable slot for every day, meal, and menu category", () => {
@@ -46,7 +86,13 @@ test("selects only the saved dishes for today's meal and diet in menu order", ()
       is_veg: true,
       dish_name: "2 Chapati",
     },
-    { day_of_week: 4, meal_slot: "lunch", category: "curry", is_veg: false, dish_name: "Egg Curry" },
+    {
+      day_of_week: 4,
+      meal_slot: "lunch",
+      category: "curry",
+      is_veg: false,
+      dish_name: "Egg Curry",
+    },
     { day_of_week: 5, meal_slot: "lunch", category: "curry", is_veg: true, dish_name: "Aloo Gobi" },
     { day_of_week: 4, meal_slot: "lunch", category: "dal", is_veg: true, dish_name: "  " },
   ] as const;

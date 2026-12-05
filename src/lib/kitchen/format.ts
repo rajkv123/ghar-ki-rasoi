@@ -3,6 +3,11 @@ export const SITE_LOCATION = "Begur, Bengaluru";
 export const SITE_EMAIL = "gharaundarasoi@gmail.com";
 export const SITE_PHONE = "+91 91086 34122";
 export const SITE_PHONE_TEL = "tel:+919108634122";
+export const SITE_WHATSAPP_PHONE = "919108634122";
+
+export function whatsappMessageUrl(message: string, phone = SITE_WHATSAPP_PHONE): string {
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+}
 
 export function formatInr(paise: number): string {
   const rupees = paise / 100;

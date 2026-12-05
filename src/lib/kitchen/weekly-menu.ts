@@ -17,6 +17,13 @@ export function todayWeeklyMenuDayIndex(now = new Date()): number {
 }
 
 export const WEEKLY_MENU_MEALS = ["lunch", "dinner"] as const;
+export const TRIAL_PLATE_CART_ITEM_ID = -1;
+export const TRIAL_PRICE_PREMIUM_PAISE = 500;
+export const TRIAL_PLATE_ESTIMATED_MACROS = {
+  protein_g: 42.5,
+  carbs_g: 185,
+  fat_g: 55,
+} as const;
 
 export const WEEKLY_MENU_CATEGORIES = [
   { key: "bread", label: "Bread" },
@@ -87,11 +94,15 @@ export type WeeklyMenuDiet = "veg" | "non-veg";
 export type WeeklyMenuAvailability = {
   veg: boolean;
   nonVeg: boolean;
+  saturday: boolean;
+  sunday: boolean;
 };
 
 export const DEFAULT_WEEKLY_MENU_AVAILABILITY: WeeklyMenuAvailability = {
   veg: true,
   nonVeg: true,
+  saturday: true,
+  sunday: true,
 };
 
 export function availableWeeklyMenuDiets(availability: WeeklyMenuAvailability): WeeklyMenuDiet[] {
@@ -101,12 +112,31 @@ export function availableWeeklyMenuDiets(availability: WeeklyMenuAvailability): 
   ];
 }
 
+export function isSubscriptionMenuDayAvailable(
+  dayOfWeek: number,
+  availability: WeeklyMenuAvailability,
+): boolean {
+  if (dayOfWeek === 5) return availability.saturday;
+  if (dayOfWeek === 6) return availability.sunday;
+  return dayOfWeek >= 0 && dayOfWeek < WEEKLY_MENU_DAYS.length;
+}
+
 export function defaultWeeklyMenuDiet(availability: WeeklyMenuAvailability): WeeklyMenuDiet {
   return availability.veg ? "veg" : "non-veg";
 }
 
 export type WeeklyMenuMeal = (typeof WEEKLY_MENU_MEALS)[number];
 export type WeeklyMenuCategory = (typeof WEEKLY_MENU_CATEGORIES)[number]["key"];
+
+export type TrialPlateSelection = {
+  dayOfWeek: number;
+  mealSlot: WeeklyMenuMeal;
+  diet: WeeklyMenuDiet;
+};
+
+export function trialPlatePricePaise(subscriptionPricePaise: number): number {
+  return subscriptionPricePaise + TRIAL_PRICE_PREMIUM_PAISE;
+}
 
 export function weeklyMenuDishOptions(
   category: WeeklyMenuCategory,
