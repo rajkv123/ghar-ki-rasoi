@@ -6,6 +6,7 @@ import {
   WEEKLY_MENU_CATEGORIES,
   WEEKLY_MENU_DAYS,
   WEEKLY_MENU_MEALS,
+  isSubscriptionMenuDayAvailable,
   type WeeklyMenuEntry,
   type WeeklyMenuDiet,
   type WeeklyMenuAvailability,
@@ -28,7 +29,13 @@ export function WeeklyMenuPreview({ entries, availability }: WeeklyMenuPreviewPr
     ]),
   );
   const hasDishes = entries.some(
-    (entry) => entry.is_veg === (activeDiet === "veg") && entry.dish_name.trim(),
+    (entry) =>
+      entry.is_veg === (activeDiet === "veg") &&
+      entry.dish_name.trim() &&
+      isSubscriptionMenuDayAvailable(entry.day_of_week, availability),
+  );
+  const visibleDays = WEEKLY_MENU_DAYS.map((day, dayIndex) => ({ day, dayIndex })).filter(
+    ({ dayIndex }) => isSubscriptionMenuDayAvailable(dayIndex, availability),
   );
 
   return (
@@ -82,7 +89,7 @@ export function WeeklyMenuPreview({ entries, availability }: WeeklyMenuPreviewPr
       </div>
       <p className="mt-2 max-w-3xl text-sm text-muted">
         {period === "weekly"
-          ? `See the full ${activeDiet === "veg" ? "vegetarian" : "non-vegetarian"} lunch and dinner rotation for every day.`
+          ? `See the ${activeDiet === "veg" ? "vegetarian" : "non-vegetarian"} lunch and dinner rotation for days the kitchen has made available.`
           : `Your kitchen’s ${activeDiet === "veg" ? "vegetarian" : "non-vegetarian"} weekly menu repeats through the month, so you can preview the meals in your monthly plan.`}
       </p>
       {!hasDishes && (
@@ -94,7 +101,7 @@ export function WeeklyMenuPreview({ entries, availability }: WeeklyMenuPreviewPr
       )}
       {availableDiets.length > 0 && (
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {WEEKLY_MENU_DAYS.map((day, dayIndex) => (
+          {visibleDays.map(({ day, dayIndex }) => (
             <Card key={day} className="p-4">
               <h3 className="font-display text-xl">{day}</h3>
               <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-1">

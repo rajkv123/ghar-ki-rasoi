@@ -251,7 +251,7 @@ export const SEED_DISHES: SeedDish[] = [
   {
     name: "Phulka (2 pcs)",
     description:
-      "Soft tawa rotis, a dot of ghee, wrapped in muslin so they stay steamy on the ride.",
+      "Soft tawa chapatis, a dot of ghee, wrapped in muslin so they stay steamy on the ride.",
     state_origin: "Punjab",
     flavor: "Wheat, ghee",
     category: "bread",
