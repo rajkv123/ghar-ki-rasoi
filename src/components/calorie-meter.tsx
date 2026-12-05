@@ -5,9 +5,11 @@ import { cn } from "@/lib/utils";
 export function CalorieMeter({
   macros,
   compact,
+  note,
 }: {
   macros: MacroTotals;
   compact?: boolean;
+  note?: string;
 }) {
   const share = kcalShare(macros.calories);
   return (
@@ -25,20 +27,23 @@ export function CalorieMeter({
         />
       </div>
       {!compact && (
-        <dl className="grid grid-cols-3 gap-2 text-xs text-muted tabular-nums">
-          <div>
-            <dt className="text-subtle">Protein</dt>
-            <dd className="font-medium text-fg">{macros.protein_g} g</dd>
-          </div>
-          <div>
-            <dt className="text-subtle">Carbs</dt>
-            <dd className="font-medium text-fg">{macros.carbs_g} g</dd>
-          </div>
-          <div>
-            <dt className="text-subtle">Fat</dt>
-            <dd className="font-medium text-fg">{macros.fat_g} g</dd>
-          </div>
-        </dl>
+        <>
+          <dl className="grid grid-cols-3 gap-2 text-xs text-muted tabular-nums">
+            <div>
+              <dt className="text-subtle">Protein</dt>
+              <dd className="font-medium text-fg">{macros.protein_g} g</dd>
+            </div>
+            <div>
+              <dt className="text-subtle">Carbs</dt>
+              <dd className="font-medium text-fg">{macros.carbs_g} g</dd>
+            </div>
+            <div>
+              <dt className="text-subtle">Fat</dt>
+              <dd className="font-medium text-fg">{macros.fat_g} g</dd>
+            </div>
+          </dl>
+          {note && <p className="text-xs text-subtle">{note}</p>}
+        </>
       )}
     </div>
   );

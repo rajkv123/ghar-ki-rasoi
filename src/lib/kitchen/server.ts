@@ -2,7 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { getSql } from "@/lib/db";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { SEED_DISHES } from "@/lib/kitchen/catalog";
-import { deliveryFeePaise, haversineKm, rideMinutes } from "@/lib/kitchen/geo";
+import {
+  DELIVERY_ORIGIN,
+  deliveryFeePaise,
+  findDeliveryArea,
+  haversineKm,
+  rideMinutes,
+} from "@/lib/kitchen/geo";
 import { isoFromUnknown, SITE_LOCATION, todayIsoDate } from "@/lib/kitchen/format";
 import { sumMacros } from "@/lib/kitchen/calories";
 import { UPI_APPS } from "@/lib/kitchen/upi";
@@ -10,10 +16,15 @@ import {
   WEEKLY_MENU_CATEGORIES,
   WEEKLY_MENU_DAYS,
   WEEKLY_MENU_MEALS,
+  TRIAL_PLATE_ESTIMATED_MACROS,
+  TRIAL_PLATE_CART_ITEM_ID,
+  trialPlatePricePaise,
+  todayWeeklyMenuDayIndex,
   type WeeklyMenuCategory,
   type WeeklyMenuAvailability,
   type WeeklyMenuEntry,
   type WeeklyMenuMeal,
+  type TrialPlateSelection,
 } from "@/lib/kitchen/weekly-menu";
 import type {
   CartLineInput,
@@ -63,6 +74,30 @@ function requirePositiveInteger(value: unknown, label: string): asserts value is
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) {
     throw new Error(`Choose a valid ${label}`);
   }
+}
+
+function isTrialPlateSelection(value: unknown): value is TrialPlateSelection {
+  if (typeof value !== "object" || value === null) return false;
+  if (!("dayOfWeek" in value) || !("mealSlot" in value) || !("diet" in value)) return false;
+  return (
+    typeof value.dayOfWeek === "number" &&
+    Number.isInteger(value.dayOfWeek) &&
+    value.dayOfWeek >= 0 &&
+    value.dayOfWeek < WEEKLY_MENU_DAYS.length &&
+    WEEKLY_MENU_MEALS.some((meal) => meal === value.mealSlot) &&
+    (value.diet === "veg" || value.diet === "non-veg")
+  );
+}
+
+function isTrialOrderDuplicateError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "23505" &&
+    "constraint" in error &&
+    error.constraint === "orders_trial_contact_address_once_idx"
+  );
 }
 
 function subscriptionStatus(value: unknown): SubscriptionStatus {
@@ -789,8 +824,6 @@ type PlaceOrderInput = {
   delivery_address: string;
   delivery_pincode: string;
   delivery_area: string;
-  delivery_lat: number;
-  delivery_lng: number;
   payment_method: string;
   notes?: string;
 };
@@ -799,7 +832,36 @@ export const placeOrder = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((data: PlaceOrderInput) => data)
   .handler(async ({ context, data }) => {
-    if (!data.lines.length) throw new Error("Your bag is empty");
+    if (!Array.isArray(data.lines) || data.lines.length === 0) {
+      throw new Error("Your bag is empty");
+    }
+    if (
+      data.lines.some(
+        (line) =>
+          !line ||
+          !Number.isSafeInteger(line.menuItemId) ||
+          !Number.isSafeInteger(line.qty) ||
+          line.qty <= 0,
+      )
+    ) {
+      throw new Error("Your bag contains an invalid item");
+    }
+    const trialLines = data.lines.filter(
+      (line) => line.menuItemId === TRIAL_PLATE_CART_ITEM_ID,
+    );
+    if (trialLines.length > 1) {
+      throw new Error("Only one trial plate can be ordered at a time");
+    }
+    const trialLine = trialLines[0];
+    if (
+      (trialLine && (trialLine.qty !== 1 || !isTrialPlateSelection(trialLine.trial))) ||
+      data.lines.some(
+        (line) =>
+          line.menuItemId !== TRIAL_PLATE_CART_ITEM_ID && line.trial !== undefined,
+      )
+    ) {
+      throw new Error("The trial plate selection is invalid. Add it again from today's menu.");
+    }
     if (
       !data.delivery_name.trim() ||
       !data.delivery_phone.trim() ||
@@ -810,31 +872,143 @@ export const placeOrder = createServerFn({ method: "POST" })
     if (!/^\d{6}$/.test(data.delivery_pincode.trim())) {
       throw new Error("Enter a valid 6-digit delivery PIN code");
     }
+    const deliveryArea = findDeliveryArea(
+      data.delivery_area.trim(),
+      data.delivery_pincode.trim(),
+    );
+    if (!deliveryArea) {
+      throw new Error("Choose a delivery neighbourhood that matches the selected PIN code");
+    }
+    const sql = await getSql();
+    const trialSelection = trialLine?.trial;
+    if (trialSelection) {
+      if (trialSelection.dayOfWeek !== todayWeeklyMenuDayIndex()) {
+        throw new Error("Today's menu has changed. Add today's trial plate again.");
+      }
+      const phoneDigits = data.delivery_phone.replace(/[^0-9]/g, "");
+      const phoneKey = phoneDigits.slice(-10);
+      if (phoneKey.length !== 10) {
+        throw new Error("Enter a valid 10-digit mobile number for the trial plate");
+      }
+      const addressKey = data.delivery_address.trim().replace(/\s+/g, " ").toLowerCase();
+      const areaKey = deliveryArea.name.trim().replace(/\s+/g, " ").toLowerCase();
+      const previousTrialOrders = await sql.query<{ exists: boolean }>(
+        `select exists (
+           select 1
+           from orders
+           where is_trial_order
+             and right(regexp_replace(delivery_phone, '[^0-9]', '', 'g'), 10) = $1
+             and lower(regexp_replace(trim(delivery_address), '[[:space:]]+', ' ', 'g')) = $2
+             and lower(regexp_replace(trim(delivery_area), '[[:space:]]+', ' ', 'g')) = $3
+             and delivery_pincode = $4
+         ) as exists`,
+        [phoneKey, addressKey, areaKey, deliveryArea.pincode],
+      );
+      if (previousTrialOrders[0]?.exists) {
+        throw new Error(
+          "A trial plate has already been ordered for this mobile number and delivery address.",
+        );
+      }
+    }
     const kitchen = await loadKitchen();
     const distance = haversineKm(
-      { lat: kitchen.lat, lng: kitchen.lng },
-      { lat: data.delivery_lat, lng: data.delivery_lng },
+      DELIVERY_ORIGIN,
+      { lat: deliveryArea.lat, lng: deliveryArea.lng },
     );
     if (distance > kitchen.delivery_radius_km + 0.4) {
       throw new Error(
-        `We ride ${kitchen.delivery_radius_km} km from the ${SITE_LOCATION} home kitchen. This pin is ${distance.toFixed(1)} km.`,
+        `We ride ${kitchen.delivery_radius_km} km from the ${SITE_LOCATION} home kitchen. This neighbourhood is ${distance.toFixed(1)} km away.`,
       );
     }
-    const sql = await getSql();
-    const ids = data.lines.map((l) => l.menuItemId);
+    const ids = data.lines
+      .filter((line) => line.menuItemId !== TRIAL_PLATE_CART_ITEM_ID)
+      .map((line) => line.menuItemId);
     const placeholders = ids.map((_, i) => `$${i + 1}`).join(",");
-    const menuRows = await sql.query<Record<string, unknown>>(
-      `select * from menu_items where id in (${placeholders})`,
-      ids,
-    );
+    const menuRows = ids.length
+      ? await sql.query<Record<string, unknown>>(
+          `select * from menu_items where id in (${placeholders})`,
+          ids,
+        )
+      : [];
     const byId = new Map(menuRows.map((r) => [asNum(r.id), mapItem(r)]));
+    let trialItem: MenuItem | null = null;
+    if (trialSelection) {
+      const isVeg = trialSelection.diet === "veg";
+      const settings = await sql.query<Record<string, unknown>>(
+        "select veg_available, non_veg_available from weekly_menu_settings where id = 1",
+      );
+      const isDietAvailable = isVeg
+        ? asBool(settings[0]?.veg_available)
+        : asBool(settings[0]?.non_veg_available);
+      if (!isDietAvailable) {
+        throw new Error("This menu is currently unavailable for trial orders");
+      }
+      const [dishes, plansForTrial] = await Promise.all([
+        sql.query<Record<string, unknown>>(
+          `select category, dish_name
+           from weekly_menu
+           where day_of_week = $1 and meal_slot = $2 and is_veg = $3
+             and trim(dish_name) <> ''
+           order by case category
+             when 'bread' then 0
+             when 'rice' then 1
+             when 'curry' then 2
+             when 'dal' then 3
+             else 4
+           end`,
+          [trialSelection.dayOfWeek, trialSelection.mealSlot, isVeg],
+        ),
+        sql.query<Record<string, unknown>>(
+          `select per_meal_price_paise, calories_per_day
+           from subscription_plans
+           where slug = $1 and is_active = true`,
+          [`${trialSelection.diet}-solo-${trialSelection.mealSlot}-full`],
+        ),
+      ]);
+      if (dishes.length === 0) {
+        throw new Error("Today's trial plate is no longer available");
+      }
+      const plan = plansForTrial[0];
+      if (!plan) throw new Error("Full-meal trial pricing is currently unavailable");
+      const subscriptionPrice = asNum(plan.per_meal_price_paise);
+      if (!Number.isSafeInteger(subscriptionPrice) || subscriptionPrice <= 0) {
+        throw new Error("Full-meal trial pricing is currently unavailable");
+      }
+      const dishNames = dishes.map((dish) => String(dish.dish_name).trim());
+      trialItem = {
+        id: TRIAL_PLATE_CART_ITEM_ID,
+        name: `Trial Full Meal - ${isVeg ? "Vegetarian" : "Non-vegetarian"} ${trialSelection.mealSlot}: ${dishNames.join(", ")}`,
+        description: dishNames.join(", "),
+        state_origin: "Gharaunda Rasoi",
+        flavor: "Home-style",
+        category: "trial_plate",
+        meal_slot: trialSelection.mealSlot,
+        price_paise: trialPlatePricePaise(subscriptionPrice),
+        calories: asNum(plan.calories_per_day),
+        ...TRIAL_PLATE_ESTIMATED_MACROS,
+        is_veg: isVeg,
+        spice_level: 0,
+        image_url: "/dishes/home-thali.jpg",
+        is_available: true,
+        available_date: null,
+        is_weekly_special: false,
+        is_alacarte: false,
+        sort_order: 0,
+      };
+    }
     const resolved = data.lines.map((line) => {
+      if (line.menuItemId === TRIAL_PLATE_CART_ITEM_ID) {
+        if (!trialItem) {
+          throw new Error("The trial plate selection is invalid. Add it again from today's menu.");
+        }
+        return { item: trialItem, qty: 1, isTrial: true };
+      }
       const item = byId.get(line.menuItemId);
       if (!item || !item.is_available) {
         throw new Error("A dish on your bag is no longer on the board");
       }
       const qty = Math.min(20, Math.max(1, Math.round(line.qty)));
-      return { item, qty };
+      return { item, qty, isTrial: false };
     });
     const subtotal = resolved.reduce((n, l) => n + l.item.price_paise * l.qty, 0);
     const macros = sumMacros(
@@ -850,42 +1024,58 @@ export const placeOrder = createServerFn({ method: "POST" })
       "select count(*)::int as n from subscriptions where user_id = $1 and status = 'active'",
       [context.userId],
     );
-    const discount = (sub[0]?.n ?? 0) > 0 ? Math.round(subtotal * 0.1) : 0;
+    const discountableSubtotal = resolved
+      .filter((line) => !line.isTrial)
+      .reduce((n, line) => n + line.item.price_paise * line.qty, 0);
+    const discount =
+      (sub[0]?.n ?? 0) > 0 ? Math.round(discountableSubtotal * 0.1) : 0;
     const delivery = deliveryFeePaise(distance);
     const total = Math.max(0, subtotal + delivery - discount);
     const eta = kitchen.avg_prep_minutes + rideMinutes(distance);
-    const orderRows = await sql.query<Record<string, unknown>>(
-      `insert into orders (
+    const isTrialOrder = resolved.some((line) => line.isTrial);
+    let orderRows: Record<string, unknown>[];
+    try {
+      orderRows = await sql.query<Record<string, unknown>>(
+        `insert into orders (
         user_id, status, subtotal_paise, delivery_fee_paise, discount_paise, total_paise,
         total_calories, total_protein_g, total_carbs_g, total_fat_g,
         delivery_name, delivery_phone, delivery_address, delivery_pincode, delivery_area,
-        delivery_lat, delivery_lng, distance_km, eta_minutes, payment_method, notes
+        delivery_lat, delivery_lng, distance_km, eta_minutes, payment_method, is_trial_order, notes
       ) values (
-        $1,'pending_payment',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20
+        $1,'pending_payment',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21
       ) returning *`,
-      [
-        context.userId,
-        subtotal,
-        delivery,
-        discount,
-        total,
-        macros.calories,
-        macros.protein_g,
-        macros.carbs_g,
-        macros.fat_g,
-        data.delivery_name.trim(),
-        data.delivery_phone.trim(),
-        data.delivery_address.trim(),
-        data.delivery_pincode.trim(),
-        data.delivery_area.trim(),
-        data.delivery_lat,
-        data.delivery_lng,
-        Math.round(distance * 10) / 10,
-        eta,
-        data.payment_method,
-        data.notes?.trim() || null,
-      ],
-    );
+        [
+          context.userId,
+          subtotal,
+          delivery,
+          discount,
+          total,
+          macros.calories,
+          macros.protein_g,
+          macros.carbs_g,
+          macros.fat_g,
+          data.delivery_name.trim(),
+          data.delivery_phone.trim(),
+          data.delivery_address.trim(),
+          deliveryArea.pincode,
+          deliveryArea.name,
+          deliveryArea.lat,
+          deliveryArea.lng,
+          Math.round(distance * 10) / 10,
+          eta,
+          data.payment_method,
+          isTrialOrder,
+          data.notes?.trim() || null,
+        ],
+      );
+    } catch (error) {
+      if (isTrialOrderDuplicateError(error)) {
+        throw new Error(
+          "A trial plate has already been ordered for this mobile number and delivery address.",
+        );
+      }
+      throw error;
+    }
     const orderId = asNum(orderRows[0]?.id);
     for (const line of resolved) {
       await sql.query(
@@ -894,7 +1084,7 @@ export const placeOrder = createServerFn({ method: "POST" })
         ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
         [
           orderId,
-          line.item.id,
+          line.isTrial ? null : line.item.id,
           line.item.name,
           line.qty,
           line.item.price_paise,
@@ -1266,7 +1456,8 @@ export const getWeeklyMenu = createServerFn({ method: "GET" }).handler(async () 
        end`,
     ),
     sql.query<Record<string, unknown>>(
-      "select veg_available, non_veg_available from weekly_menu_settings where id = 1",
+      `select veg_available, non_veg_available, saturday_available, sunday_available
+       from weekly_menu_settings where id = 1`,
     ),
   ]);
   return {
@@ -1280,6 +1471,8 @@ export const getWeeklyMenu = createServerFn({ method: "GET" }).handler(async () 
     availability: {
       veg: asBool(settings[0]?.veg_available),
       nonVeg: asBool(settings[0]?.non_veg_available),
+      saturday: settings[0] ? asBool(settings[0].saturday_available) : true,
+      sunday: settings[0] ? asBool(settings[0].sunday_available) : true,
     },
   };
 });
@@ -1298,7 +1491,11 @@ export const saveWeeklyMenu = createServerFn({ method: "POST" })
       !("veg" in input.availability) ||
       typeof input.availability.veg !== "boolean" ||
       !("nonVeg" in input.availability) ||
-      typeof input.availability.nonVeg !== "boolean"
+      typeof input.availability.nonVeg !== "boolean" ||
+      !("saturday" in input.availability) ||
+      typeof input.availability.saturday !== "boolean" ||
+      !("sunday" in input.availability) ||
+      typeof input.availability.sunday !== "boolean"
     ) {
       throw new Error("The weekly menu is incomplete. Reload it and try again.");
     }
@@ -1307,6 +1504,8 @@ export const saveWeeklyMenu = createServerFn({ method: "POST" })
       availability: {
         veg: input.availability.veg,
         nonVeg: input.availability.nonVeg,
+        saturday: input.availability.saturday,
+        sunday: input.availability.sunday,
       },
     };
   })
@@ -1366,17 +1565,21 @@ export const saveWeeklyMenu = createServerFn({ method: "POST" })
     const availability: WeeklyMenuAvailability = data.availability;
     const rows = await sql.query<Record<string, unknown>>(
       `with saved_settings as (
-         insert into weekly_menu_settings (id, veg_available, non_veg_available)
-         values (1, $1, $2)
+         insert into weekly_menu_settings (
+           id, veg_available, non_veg_available, saturday_available, sunday_available
+         )
+         values (1, $1, $2, $3, $4)
          on conflict (id) do update
          set veg_available = excluded.veg_available,
              non_veg_available = excluded.non_veg_available,
+             saturday_available = excluded.saturday_available,
+             sunday_available = excluded.sunday_available,
              updated_at = now()
          returning id
        )
        insert into weekly_menu (day_of_week, meal_slot, category, is_veg, dish_name)
        select day_of_week, meal_slot, category, is_veg, dish_name
-       from unnest($3::smallint[], $4::text[], $5::text[], $6::boolean[], $7::text[])
+       from unnest($5::smallint[], $6::text[], $7::text[], $8::boolean[], $9::text[])
          as input(day_of_week, meal_slot, category, is_veg, dish_name)
        cross join saved_settings
        on conflict (day_of_week, meal_slot, category, is_veg)
@@ -1385,6 +1588,8 @@ export const saveWeeklyMenu = createServerFn({ method: "POST" })
       [
         availability.veg,
         availability.nonVeg,
+        availability.saturday,
+        availability.sunday,
         normalizedEntries.map(({ day_of_week }) => day_of_week),
         normalizedEntries.map(({ meal_slot }) => meal_slot),
         normalizedEntries.map(({ category }) => category),

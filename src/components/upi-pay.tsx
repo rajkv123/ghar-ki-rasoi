@@ -86,8 +86,8 @@ export function UpiPay({
                 />
                 {appId && (
                   <p className="mt-3 text-sm font-bold text-fg" role="status">
-                    Scan the QR code and Pay, enter the UPI Transaction Number for Kitchen Owner
-                    Verification.
+                    Pay with the selected app or scan the QR code, then enter the UTR from your
+                    receipt for kitchen verification.
                   </p>
                 )}
                 <Button
@@ -133,8 +133,10 @@ export function UpiPay({
                 (github.com/Arcticons-Team/Arcticons).
               </p>
               <p className="mt-3 text-sm text-muted">
-                After the payment succeeds, paste the UTR / UPI reference below. Your order remains
-                awaiting verification until the kitchen confirms the payment.
+                When you return to this order page, enter the UTR shown in your UPI app’s receipt.
+                If the app doesn’t return automatically, switch back to this browser or reopen the
+                saved order from Your orders. A direct UPI app link cannot send payment status or
+                the UTR back to this website automatically. The kitchen must verify the payment.
               </p>
             </div>
           </div>

@@ -12,9 +12,9 @@ function LicencePage() {
   const licenceKitchen = {
     ...kitchen,
     kitchen_name: "Garaunda Rasoi",
-    address_line: "Eternity Ecstasy, Flat No -225, Mylsandra Road, Begur Post",
-    city: "Bangalore, Karnataka",
-    pincode: "560068",
+    address_line: "Begur, Mylsandra Road",
+    city: "Bangalore South, Bangalore",
+    pincode: "",
   };
 
   return (

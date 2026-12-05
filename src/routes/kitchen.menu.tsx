@@ -243,6 +243,41 @@ function KitchenMenuPage() {
               Turn off a menu when you’re not cooking it. Customers can subscribe only to available
               menus.
             </p>
+            <section className="mt-5 space-y-3" aria-label="Weekend subscription menu visibility">
+              <h4 className="font-display text-lg">Weekend subscription menu</h4>
+              <p className="text-sm text-muted">
+                Choose whether weekend menus appear in the customer subscription preview.
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(
+                  [
+                    { day: "saturday", label: "Show Saturday" },
+                    { day: "sunday", label: "Show Sunday" },
+                  ] as const
+                ).map(({ day, label }) => (
+                  <label
+                    key={day}
+                    className="flex min-h-14 items-center gap-3 rounded-lg border border-border px-4 py-3"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={weeklyAvailability[day]}
+                      onChange={(event) =>
+                        setWeeklyAvailability((current) => ({
+                          ...current,
+                          [day]: event.target.checked,
+                        }))
+                      }
+                      className="size-4 accent-primary"
+                    />
+                    <span className="flex-1 text-sm font-medium">{label}</span>
+                    <Badge tone={weeklyAvailability[day] ? "primary" : undefined}>
+                      {weeklyAvailability[day] ? "Visible" : "Hidden"}
+                    </Badge>
+                  </label>
+                ))}
+              </div>
+            </section>
             <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-7">
               {WEEKLY_MENU_DAYS.map((day, index) => (
                 <button

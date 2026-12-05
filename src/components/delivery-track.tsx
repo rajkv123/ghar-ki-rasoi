@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Bike, Home, MapPin } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { formatKm } from "@/lib/kitchen/format";
-import { interpolate, rideMinutes } from "@/lib/kitchen/geo";
+import { DELIVERY_ORIGIN, interpolate, rideMinutes } from "@/lib/kitchen/geo";
 import { ORDER_STATUS_LABEL } from "@/lib/kitchen/status";
 import type { KitchenPublic, Order } from "@/lib/kitchen/types";
 
@@ -46,7 +46,7 @@ export function DeliveryTrack({
   }, [order, now]);
 
   const rider = interpolate(
-    { lat: kitchen.lat, lng: kitchen.lng },
+    DELIVERY_ORIGIN,
     { lat: order.delivery_lat, lng: order.delivery_lng },
     progress,
   );
@@ -69,10 +69,10 @@ export function DeliveryTrack({
   }, [progress]);
 
   const d = 0.03;
-  const minLat = Math.min(kitchen.lat, order.delivery_lat) - d;
-  const maxLat = Math.max(kitchen.lat, order.delivery_lat) + d;
-  const minLng = Math.min(kitchen.lng, order.delivery_lng) - d;
-  const maxLng = Math.max(kitchen.lng, order.delivery_lng) + d;
+  const minLat = Math.min(DELIVERY_ORIGIN.lat, order.delivery_lat) - d;
+  const maxLat = Math.max(DELIVERY_ORIGIN.lat, order.delivery_lat) + d;
+  const minLng = Math.min(DELIVERY_ORIGIN.lng, order.delivery_lng) - d;
+  const maxLng = Math.max(DELIVERY_ORIGIN.lng, order.delivery_lng) + d;
   const osm = `https://www.openstreetmap.org/export/embed.html?bbox=${minLng}%2C${minLat}%2C${maxLng}%2C${maxLat}&layer=mapnik&marker=${rider.lat}%2C${rider.lng}`;
 
   return (

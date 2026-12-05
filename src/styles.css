@@ -208,6 +208,20 @@
   }
 }
 
+.today-menu-highlight {
+  animation: today-menu-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes today-menu-pulse {
+  0%,
+  100% {
+    box-shadow: var(--tg-shadow), 0 0 0 0 color-mix(in oklab, var(--tg-primary) 10%, transparent);
+  }
+  50% {
+    box-shadow: var(--tg-shadow), 0 0 0 7px color-mix(in oklab, var(--tg-primary) 24%, transparent);
+  }
+}
+
 .no-scrollbar {
   scrollbar-width: none;
 }
