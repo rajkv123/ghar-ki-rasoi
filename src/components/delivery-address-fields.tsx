@@ -2,14 +2,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DELIVERY_AREAS, findArea } from "@/lib/kitchen/geo";
-
-export type DeliveryAddressDraft = {
-  name: string;
-  phone: string;
-  address: string;
-  pincode: string;
-  areaId: string;
-};
+import type { DeliveryAddressDraft } from "@/lib/kitchen/delivery-address";
 
 type Props = {
   value: DeliveryAddressDraft;
@@ -83,17 +76,13 @@ export function DeliveryAddressFields({
             inputMode="numeric"
             autoComplete="postal-code"
             value={value.pincode}
-            onChange={(event) =>
-              setValue((previous) => ({
-                ...previous,
-                pincode: event.target.value.replace(/\D/g, "").slice(0, 6),
-              }))
-            }
-            pattern="[0-9]{6}"
-            title="Enter a 6-digit PIN code"
-            maxLength={6}
+            readOnly
+            aria-describedby="delivery-pincode-help"
             required
           />
+          <p id="delivery-pincode-help" className="text-xs text-muted">
+            Set by your selected neighbourhood.
+          </p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="delivery-area">Neighbourhood</Label>

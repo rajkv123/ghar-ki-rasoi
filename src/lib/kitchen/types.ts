@@ -1,3 +1,5 @@
+import type { TrialPlateSelection } from "@/lib/kitchen/weekly-menu";
+
 export type KitchenPublic = {
   kitchen_name: string;
   tagline: string;
@@ -178,4 +180,5 @@ export type KitchenStats = {
 export type CartLineInput = {
   menuItemId: number;
   qty: number;
+  trial?: TrialPlateSelection;
 };

@@ -1,13 +1,15 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { MessageCircle } from "lucide-react";
 import { DeliveryTrack } from "@/components/delivery-track";
 import { UpiPay } from "@/components/upi-pay";
 import { CalorieMeter } from "@/components/calorie-meter";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OrderReviewForm } from "@/components/order-review-form";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
-import { formatInr, orderCode } from "@/lib/kitchen/format";
+import { formatInr, orderCode, SITE_NAME, whatsappMessageUrl } from "@/lib/kitchen/format";
 import { getMyOrder } from "@/lib/kitchen/server";
 import { ORDER_STATUS_LABEL } from "@/lib/kitchen/status";
 
@@ -57,6 +59,9 @@ function OrderDetailPage() {
   }
 
   const { order, kitchen } = q.data;
+  const whatsappUrl = whatsappMessageUrl(
+    `Hi ${SITE_NAME}, I have a question about order ${orderCode(order.id)}. Current status: ${ORDER_STATUS_LABEL[order.status]}.`,
+  );
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-6">
@@ -125,7 +130,7 @@ function OrderDetailPage() {
         </div>
         {order.payment_ref && (
           <p className="mt-4 border-t border-border pt-4 text-sm">
-            <span className="text-muted">UPI ref </span>
+            <span className="text-muted">UTR / UPI reference </span>
             <span className="font-medium tabular-nums">{order.payment_ref}</span>
           </p>
         )}
@@ -153,6 +158,14 @@ function OrderDetailPage() {
             )}
           </dl>
         </details>
+        <div className="mt-5 border-t border-border pt-4">
+          <Button asChild variant="outline">
+            <a href={whatsappUrl} target="_blank" rel="noreferrer">
+              <MessageCircle className="size-4" aria-hidden="true" />
+              Message us about this order
+            </a>
+          </Button>
+        </div>
         <div className="mt-5 border-t border-border pt-4">
           <CalorieMeter
             macros={{
