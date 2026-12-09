@@ -49,9 +49,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             className="flex min-w-0 items-center gap-2.5 text-fg"
           >
             <img
-              src="/favicon.svg"
+              src="/gharaunda-rasoi-logo.jpeg"
               alt=""
-              className="size-10 rounded-xl shadow-sm"
+              className="size-12 shrink-0 rounded-xl shadow-sm"
             />
             <span className="hidden truncate font-display text-lg leading-none tracking-tight sm:inline">
               {SITE_NAME}
